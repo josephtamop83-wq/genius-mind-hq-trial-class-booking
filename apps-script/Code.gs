@@ -556,3 +556,82 @@ function notify_(subject, lines) {
 
 // Run once from the editor to give the script Google Drive access (bank slips folder).
 function authorizeDrive() { console.log(slipFolder_().getUrl()); }
+
+/* ------------------------------------------------------------ sheet styling */
+// Run once from the editor (or again after adding a tab). Only changes formatting, never data,
+// apart from removing the ZZ TEST rows left by the launch test.
+var STYLE = {
+  font: 'Nunito', brand: '#FB5F3B', plum: '#5B2A86', head: '#FFFFFF', band1: '#FFFFFF', band2: '#FFF5F1',
+  tabs: { Registrations: '#FB5F3B', Bookings: '#BDBDBD', Parents: '#8E5CC4', Kids: '#8E5CC4', Availability: '#BDBDBD',
+    Spins: '#F4B400', Prizes: '#F4B400', Settings: '#5B2A86', Log: '#9E9E9E' },
+  widths: { Timestamp: 150, Ref: 125, Payment: 130, Status: 115, Parent: 170, Phone: 125, Email: 190, 'Class type': 165,
+    Branch: 190, Language: 95, Package: 190, 'No. of children': 85, Children: 230, 'Amount (RM)': 95, 'Bank slip': 120,
+    'Class date (staff)': 135, Notes: 220, 'Last updated': 150, Date: 105, Time: 80, 'Booked by': 95, 'Date changes': 95,
+    Attendance: 105, Child: 160, Gender: 80, Age: 60, Created: 150, 'Parents per slot': 110, Prize: 150, Expires: 105,
+    'Used at': 150, Code: 100, 'Prize (EN)': 150, 'Prize (中文)': 150, Weight: 80, 'Valid days': 90, Active: 75,
+    Key: 160, Value: 220, Who: 80, Action: 100, Details: 420 },
+  center: ['Ref', 'Payment', 'Status', 'No. of children', 'Amount (RM)', 'Language', 'Date', 'Time', 'Date changes',
+    'Attendance', 'Gender', 'Age', 'Weight', 'Valid days', 'Active', 'Code', 'Class date (staff)']
+};
+function styleSheets() {
+  var ss = SpreadsheetApp.getActive();
+  ss.getSheets().forEach(function (sh) {
+    var name = sh.getName(), lastCol = sh.getLastColumn();
+    if (!lastCol) return;
+    var heads = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+    while (heads.length && !heads[heads.length - 1]) { heads.pop(); }
+    var n = heads.length; if (!n) return;
+    if (sh.getMaxColumns() > n) sh.deleteColumns(n + 1, sh.getMaxColumns() - n);
+    if (sh.getMaxRows() < 500) sh.insertRowsAfter(sh.getMaxRows(), 500 - sh.getMaxRows());
+    var rows = sh.getMaxRows(), all = sh.getRange(1, 1, rows, n), body = sh.getRange(2, 1, rows - 1, n);
+    sh.getBandings().forEach(function (b) { b.remove(); });
+    all.setFontFamily(STYLE.font).setFontSize(10).setVerticalAlignment('middle').setFontColor('#2B2B2B')
+      .setBorder(false, false, false, false, false, false);
+    var band = all.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, true, false);
+    band.setHeaderRowColor(name === 'Registrations' ? STYLE.brand : STYLE.plum).setFirstRowColor(STYLE.band1).setSecondRowColor(STYLE.band2);
+    sh.getRange(1, 1, 1, n).setFontColor(STYLE.head).setFontWeight('bold').setFontSize(10).setWrap(true)
+      .setHorizontalAlignment('center').setVerticalAlignment('middle');
+    sh.setRowHeight(1, 40);
+    body.setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setHorizontalAlignment('left')
+      .setBorder(null, null, null, null, null, true, '#F1E4DE', SpreadsheetApp.BorderStyle.SOLID);
+    sh.setRowHeightsForced(2, rows - 1, 30);
+    sh.setFrozenRows(1);
+    heads.forEach(function (h, i) {
+      var col = i + 1, r = sh.getRange(2, col, rows - 1, 1);
+      sh.setColumnWidth(col, STYLE.widths[h] || 130);
+      if (STYLE.center.indexOf(h) >= 0) r.setHorizontalAlignment('center');
+      if (h === 'Ref') r.setFontWeight('bold').setFontColor(STYLE.plum);
+      if (h === 'Amount (RM)') r.setFontWeight('bold').setFontColor('#C8411F');
+      if (h === 'Children' || h === 'Notes' || h === 'Details' || h === 'Value') r.setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+      if (h === 'Bank slip') r.setFontColor('#1A73E8');
+    });
+    if (name === 'Registrations' || name === 'Log' || name === 'Settings' || name === 'Prizes') sh.setFrozenColumns(name === 'Registrations' ? 2 : 0);
+    if (STYLE.tabs[name]) sh.setTabColor(STYLE.tabs[name]);
+    if (name === 'Registrations') styleRegistrations_(sh, heads, rows);
+  });
+  var reg = ss.getSheetByName('Registrations');
+  if (reg) { ss.setActiveSheet(reg); ss.moveActiveSheet(1); }
+  var par = ss.getSheetByName('Parents');   // remove launch-test rows
+  if (par) { var v = par.getDataRange().getValues(); for (var i = v.length - 1; i >= 1; i--) if (String(v[i][1]).indexOf('ZZ TEST') === 0) par.deleteRow(i + 1); }
+}
+function styleRegistrations_(sh, heads, rows) {
+  var col = function (h) { return heads.indexOf(h) + 1; };
+  var pay = sh.getRange(2, col('Payment'), rows - 1, 1), st = sh.getRange(2, col('Status'), rows - 1, 1);
+  pay.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Pending check', 'Verified', 'Rejected'], true).setAllowInvalid(true).build());
+  st.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['New', 'Contacted', 'Scheduled', 'Attended', 'No-show', 'Cancelled'], true).setAllowInvalid(true).build());
+  var tag = function (range, text, bg, fg) {
+    return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(text).setBackground(bg).setFontColor(fg).setBold(true).setRanges([range]).build();
+  };
+  var rules = [
+    tag(pay, 'Pending check', '#FFF4D6', '#8A5A00'), tag(pay, 'Verified', '#E3F4D7', '#2E6B0E'), tag(pay, 'Rejected', '#FDE3E5', '#9B1C26'),
+    tag(st, 'New', '#E8F0FE', '#1A57C4'), tag(st, 'Contacted', '#F3E8FD', '#6A2FA8'), tag(st, 'Scheduled', '#FFF4D6', '#8A5A00'),
+    tag(st, 'Attended', '#E3F4D7', '#2E6B0E'), tag(st, 'No-show', '#FDE3E5', '#9B1C26'), tag(st, 'Cancelled', '#ECEFF1', '#607D8B')
+  ];
+  // whole row turns light green once payment is verified
+  var data = sh.getRange(2, 1, rows - 1, heads.length), pc = String.fromCharCode(64 + col('Payment'));
+  rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$' + pc + '2="Verified"').setBackground('#F4FBEF').setRanges([data]).build());
+  sh.setConditionalFormatRules(rules);
+  sh.getRange(1, col('Payment')).setNote('Teachers: check the bank slip, then choose Verified or Rejected.');
+  sh.getRange(1, col('Class date (staff)')).setNote('Fill in the class date after contacting the parent. Parents see it when they look up their phone number.');
+  sh.getRange(1, col('Status')).setNote('New → Contacted → Scheduled → Attended / No-show. Cancelled hides it from the parent.');
+}
