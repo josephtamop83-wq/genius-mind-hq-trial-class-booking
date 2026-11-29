@@ -24,6 +24,16 @@
 .wa{display:block;text-align:center;text-decoration:none;background:#25d366;color:#fff;border-radius:12px;padding:13px;font-weight:800;margin-top:10px}
 .go{display:block;text-align:center;text-decoration:none}
 .big{font-size:42px;margin:4px 0}
+#app .slots{grid-template-columns:1fr 1fr}
+.cf{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.cf button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.cf button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.dh{font-weight:800;margin:14px 0 6px;color:var(--plum)}
+.slot .c{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:1px 8px;margin:3px 0;color:#fff;background:#2f9bd9}
+.slot .c.Chinese{background:#e53935}.slot .c.Bilingual{background:#8e44ad}
+.slot.taken .c{background:#bbb}
+.bk{background:#e3f4fd;border:2px solid #2f9bd9;border-radius:16px;padding:14px;text-align:center;margin:10px 0}
+.bk .d{font-family:Fredoka,sans-serif;font-size:22px;color:#1d6fa5}
 </style>
 </head>
 <body>
@@ -32,7 +42,7 @@
 <script src="config.js?v=3"></script>
 <script src="common.js?v=3"></script>
 <script>
-var MAX_KIDS = 5, KEY = 'gma_hq_event';
+var MAX_KIDS = 3, KEY = 'gma_hq_event';
 var ICON = ['🧠', '🎓', '🎁'], CLS = ['bt', 'tc', 'mg'];
 var T = {
  en: { sub: 'Lucky Draw · Spin & Win', intro: 'Fill in your details first, then spin the wheel at our booth!',
@@ -48,7 +58,15 @@ var T = {
   next0: 'Our teacher will WhatsApp you to arrange the Brain Test Analysis.', next1: 'Register your 90-minute Trial Class now:',
   next2: 'Please collect your Mystery Gift from our teacher now.', book: 'Register my Trial Class', wa: 'WhatsApp us',
   already: 'This number has already joined the lucky draw.', st: { Won: 'Not collected yet', Used: 'Collected ✓', Expired: 'Expired', Registered: 'Waiting for spin' },
-  other: 'Use another number', ref: 'Ref' },
+  other: 'Use another number', ref: 'Ref',
+  pick_slot: 'Choose a date for your 90-minute Trial Class', all: 'All', left: 'seats left', full: 'Full', loading: 'Loading dates…',
+  confirm_slot: 'Confirm this date', your_class: 'Your Trial Class', kids_n: 'child(ren)', change: 'Change date', keep: 'Keep my date',
+  changes_left: 'You can change the date {n} more time(s), up to 24 hours before class.', no_change: 'To change the date, please WhatsApp us.',
+  no_slots: 'No dates are open right now. Please WhatsApp us.', full_wa: 'Your preferred class is full? WhatsApp us and we will help.',
+  e_full: 'Sorry, that class just filled up. Please pick another date.', e_late: 'Bookings close 12 hours before class. Please pick another date.',
+  e_closed: 'That date is not available. Please pick another one.', e_limit: 'You have used all your date changes. Please WhatsApp us.',
+  e_lock: 'Your class is less than 24 hours away, so the date can no longer be changed online.', booked_ok: 'Booked! See you in class 🎉',
+  days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] },
  zh: { sub: '幸运转盘 Spin & Win', intro: '请先填写资料，然后到我们的摊位转转盘！',
   phone: '手机号码', phone_ph: '例如 012-3456789', cont: '继续', busy: '请稍候…',
   h_form: '填写资料', parent: '家长姓名', child: '孩子', cname: '孩子姓名', gender: '性别', male: '男', female: '女',
@@ -62,7 +80,15 @@ var T = {
   next0: '老师会 WhatsApp 联络您，安排脑测分析。', next1: '现在就登记您的 90 分钟试课：',
   next2: '请向老师领取您的神秘礼物。', book: '登记试课', wa: 'WhatsApp 联络我们',
   already: '这个号码已经参加过抽奖。', st: { Won: '未领取', Used: '已领取 ✓', Expired: '已过期', Registered: '等待转盘' },
-  other: '换另一个号码', ref: '编号' }
+  other: '换另一个号码', ref: '编号',
+  pick_slot: '请选择 90 分钟试课的日期', all: '全部', left: '个位子', full: '已满', loading: '正在载入日期…',
+  confirm_slot: '确认这个日期', your_class: '您的试课', kids_n: '位孩子', change: '更改日期', keep: '保留原日期',
+  changes_left: '您还可以更改 {n} 次日期（上课前 24 小时内不能改）。', no_change: '如需更改日期，请 WhatsApp 我们。',
+  no_slots: '目前没有开放的日期，请 WhatsApp 我们。', full_wa: '想要的班已满？WhatsApp 我们，我们帮您安排。',
+  e_full: '抱歉，这一班刚刚满了，请选别的日期。', e_late: '上课前 12 小时截止预约，请选别的日期。',
+  e_closed: '这个日期不能预约，请选别的日期。', e_limit: '更改次数已用完，请 WhatsApp 我们。',
+  e_lock: '离上课不到 24 小时，不能在网上更改日期。', booked_ok: '预约成功！上课见 🎉',
+  days: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: null }
 };
 var S = { lang: /^zh/i.test(navigator.language || '') ? 'zh' : 'en', stage: 'phone', phone: '', parent: '', kids: [{ name: '', gender: '', age: '' }],
   consent: false, err: '', busy: false, prizes: [], enabled: true, ev: null, sure: -1, showBad: false };
@@ -110,7 +136,7 @@ function render() {
       '<div class="hint" style="margin-top:10px">' + t('code') + '</div><div class="code">' + esc(sp.code) + '</div>' +
       (sp.expires ? '<p>' + t('exp') + ' <b>' + esc(sp.expires) + '</b></p>' : '') +
       '<p><b>' + esc(T[S.lang].st[sp.status] || sp.status) + '</b> · ' + t('ref') + ' ' + esc(S.ev.ref) + '</p><p><b>' + t('show') + '</b></p></div>';
-    if (i === 1) h += '<p style="text-align:center"><b>' + t('next1') + '</b></p><a class="btn pri go" href="trial.html">' + t('book') + '</a>';
+    if (i === 1) h += trialHtml();
     else if (i === 0) h += '<div class="note info">' + t('next0') + '</div>';
     else if (i === 2) h += '<div class="note info">' + t('next2') + '</div>';
     if (CFG.WHATSAPP) h += '<a class="wa" target="_blank" rel="noopener" href="' + esc(waLink('Hi, I won ' + sp.prize + ' at Spin & Win (' + S.ev.ref + ', code ' + sp.code + ').')) + '">' + t('wa') + '</a>';
@@ -118,7 +144,47 @@ function render() {
   }
   app.innerHTML = h;
 }
-function show(j) { S.ev = j; S.sure = -1; S.stage = j.spin && j.spin.prize ? 'done' : 'pick'; save(); S.err = ''; render(); window.scrollTo(0, 0); }
+function dLabel(d) {
+  var p = d.split('-'), wd = weekday(d);
+  return S.lang === 'zh' ? (+p[1]) + '月' + (+p[2]) + '日（' + T.zh.days[wd] + '）' : T.en.days[wd] + ', ' + (+p[2]) + ' ' + T.en.months[+p[1] - 1] + ' ' + p[0];
+}
+function clsName(o) { return S.lang === 'zh' ? o.clsZh : o.cls; }
+function waBtn(msg) { return CFG.WHATSAPP ? '<a class="wa" target="_blank" rel="noopener" href="' + esc(waLink(msg)) + '">' + t('wa') + '</a>' : ''; }
+function trialHtml() {
+  var b = S.ev.booking, h = '';
+  if (b && !S.changing) {
+    h += '<div class="bk"><div class="hint">' + t('your_class') + ' · ' + esc(b.ref) + '</div><div class="d">' + esc(dLabel(b.date)) + '</div><div><b>' + esc(b.label) + '</b></div>' +
+      '<div style="margin-top:4px"><b>' + esc(clsName(b)) + '</b> · ' + b.kids + ' ' + t('kids_n') + '</div>' + (S.okMsg ? '<p style="color:var(--ok);font-weight:800">' + t('booked_ok') + '</p>' : '') + '</div>';
+    if (b.canChange) h += '<p class="hint" style="text-align:center">' + esc(t('changes_left').replace('{n}', b.maxChanges - b.changes)) + '</p><button class="btn sec2" id="chg" style="width:100%">' + t('change') + '</button>';
+    else h += '<p class="hint" style="text-align:center">' + t('no_change') + '</p>';
+    return h;
+  }
+  h += '<h2 style="text-align:center;margin-top:18px">' + t('pick_slot') + '</h2>';
+  if (!S.slots) return h + '<p class="hint" style="text-align:center">' + t('loading') + '</p>';
+  var cl = S.cf || '', list = S.slots.filter(function (x) { return !cl || x.cls === cl; });
+  h += '<div class="cf">' + [['', t('all')], ['English Class', S.lang === 'zh' ? '英文班' : 'English'], ['Chinese Class', S.lang === 'zh' ? '中文班' : 'Chinese'], ['Bilingual Class', S.lang === 'zh' ? '双语班' : 'Bilingual']]
+    .map(function (c) { return '<button data-cf="' + c[0] + '"' + (cl === c[0] ? ' class="on"' : '') + '>' + c[1] + '</button>'; }).join('') + '</div>';
+  if (!list.length) h += '<div class="note">' + t('no_slots') + '</div>';
+  var last = '', need = Math.max(1, S.ev.kidsN || 1);
+  list.forEach(function (x, k) {
+    if (x.d !== last) { if (last) h += '</div>'; h += '<div class="dh">' + esc(dLabel(x.d)) + '</div><div class="slots">'; last = x.d; }
+    var full = x.left < need && !(b && b.date === x.d && b.time === x.t), key = x.d + '|' + x.t, cur = b && b.date === x.d && b.time === x.t;
+    h += '<button class="slot' + (full ? ' taken' : '') + (S.sel === key ? ' sel' : '') + '" data-slot="' + key + '"' + (full || cur ? ' disabled' : '') + '><b>' + esc(x.label) + '</b>' +
+      '<div class="c ' + x.cls.split(' ')[0] + '">' + esc(clsName(x)) + '</div><br><span>' + (cur ? '✓' : full ? t('full') : x.left + ' ' + t('left')) + '</span></button>';
+  });
+  if (last) h += '</div>';
+  if (S.slotErr) h += '<div class="msg">' + esc(S.slotErr) + '</div>';
+  h += '<button class="btn pri" id="book" style="width:100%;margin-top:14px"' + (!S.sel || S.busy ? ' disabled' : '') + '>' + (S.busy ? t('busy') : t('confirm_slot')) + '</button>';
+  if (b) h += '<button class="btn sec2" id="keep" style="width:100%;margin-top:8px">' + t('keep') + '</button>';
+  h += '<p class="hint" style="text-align:center;margin-top:12px">' + t('full_wa') + '</p>';
+  return h;
+}
+function loadSlots() {
+  apiGet('prize_slots', function (j) { S.slots = j && j.ok ? j.slots : []; render(); });
+}
+function show(j) { S.ev = j; S.sure = -1; S.stage = j.spin && j.spin.prize ? 'done' : 'pick'; save(); S.err = ''; S.sel = ''; S.slotErr = ''; S.changing = false; S.okMsg = false;
+  if (S.stage === 'done' && j.index === 1 && !j.booking) loadSlots();
+  render(); window.scrollTo(0, 0); }
 function errOf(j) { if (!j) return t('e_net'); return { phone: t('e_phone'), parent: t('e_parent'), kids: t('e_kids'), consent: t('e_consent'), spin_off: t('off') }[j.error] || t('e_net'); }
 function lookup(ph, quiet) {
   S.busy = true; if (!quiet) render();
@@ -132,6 +198,22 @@ function lookup(ph, quiet) {
 document.addEventListener('click', function (e) {
   var el = e.target.closest('button'); if (!el || el.disabled) return;
   if (el.dataset.lang) { S.lang = el.dataset.lang; render(); return; }
+  if (el.dataset.cf !== undefined) { S.cf = el.dataset.cf; S.sel = ''; render(); return; }
+  if (el.dataset.slot) { S.sel = el.dataset.slot; S.slotErr = ''; render(); return; }
+  if (el.id === 'chg') { S.changing = true; S.sel = ''; S.slotErr = ''; S.slots = null; loadSlots(); render(); return; }
+  if (el.id === 'keep') { S.changing = false; render(); return; }
+  if (el.id === 'book') {
+    var q = S.sel.split('|'); S.busy = true; S.slotErr = ''; render();
+    api({ action: 'prize_book', phone: S.phone, ref: S.ev.ref, date: q[0], time: q[1] }, function (j) {
+      S.busy = false;
+      if (j && j.ok) { S.ev.booking = j.booking; S.changing = false; S.sel = ''; S.okMsg = true; render(); window.scrollTo(0, 0); return; }
+      var e = j && j.error;
+      S.slotErr = { full: t('e_full'), toolate: t('e_late'), closed: t('e_closed'), limit: t('e_limit'), locked_change: t('e_lock') }[e] || errOf(j);
+      if (e === 'full' || e === 'toolate' || e === 'closed') { S.sel = ''; loadSlots(); }
+      render();
+    });
+    return;
+  }
   if (el.id === 'addkid') { S.kids.push({ name: '', gender: '', age: '' }); render(); return; }
   if (el.dataset.rm !== undefined) { S.kids.splice(+el.dataset.rm, 1); render(); return; }
   if (el.id === 'other') { try { localStorage.removeItem(KEY); } catch (x) {} S.phone = ''; S.parent = ''; S.kids = [{ name: '', gender: '', age: '' }]; S.consent = false; S.ev = null; S.stage = 'phone'; render(); return; }

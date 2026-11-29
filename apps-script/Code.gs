@@ -73,6 +73,7 @@ function doGet(e) {
   var a = (e && e.parameter && e.parameter.action) || '';
   if (a === 'booked') return out_(openSlots_());
   if (a === 'prizes') return out_(publicPrizes_());
+  if (a === 'prize_slots') return out_(prizeSlots_());
   return out_({ ok: true, app: 'gma-hq' });
 }
 
@@ -85,7 +86,7 @@ function doPost(e) {
 
 function route_(b) {
   var a = b.action || 'book';
-  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_, event_register: eventRegister_, event_pick: eventPick_ };
+  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_, event_register: eventRegister_, event_pick: eventPick_, prize_book: prizeBook_ };
   if (parent[a]) return withLock_(function () { return parent[a](b); });
   var staff = {
     staff_check: function () { return { ok: true }; },
@@ -474,8 +475,95 @@ function eventRef_() {
   rows_('Spins').forEach(function (r) { var x = String(r.Ref); if (x.indexOf(pre) === 0) n = Math.max(n, +x.slice(pre.length) || 0); });
   return pre + ('00' + (n + 1)).slice(-3);
 }
+/* ------------- Trial Class prize: parent picks a weekly slot (max children per class, holidays blocked) */
+var PRIZE_WEEK = {   // weekday (0 = Sun) → [start time, class]
+  2: [['14:30', 'English Class']],
+  3: [['15:00', 'Chinese Class']],
+  6: [['09:00', 'Chinese Class'], ['11:00', 'Bilingual Class'], ['13:30', 'Bilingual Class'], ['15:30', 'Chinese Class']]
+};
+var PRIZE_ZH = { 'English Class': '英文班', 'Chinese Class': '中文班', 'Bilingual Class': '双语班' };
+function prizeCfg_() {
+  return {
+    from: dstr_(setting_('PRIZE_TRIAL_FROM', '2026-12-08')), to: dstr_(setting_('PRIZE_TRIAL_TO', '2027-01-31')),
+    max: num_('PRIZE_TRIAL_MAX_KIDS', 10),
+    holidays: setting_('PRIZE_TRIAL_HOLIDAYS', '2026-12-11,2026-12-25,2027-01-01,2027-01-22').split(/[,\s]+/).map(dstr_).filter(validDate_)
+  };
+}
+function prizeClass_(d, t) {   // the class at this date/time, or '' if it is not a prize slot
+  var c = prizeCfg_();
+  if (!validDate_(d) || d < c.from || d > c.to || c.holidays.indexOf(d) >= 0) return '';
+  var p = d.split('-'), wd = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay();
+  var m = (PRIZE_WEEK[wd] || []).filter(function (x) { return x[0] === t; })[0];
+  return m ? m[1] : '';
+}
+function kidsAt_(exceptRef) {   // children already booked per 'date|time'
+  var m = {};
+  rows_('Bookings').forEach(function (b) {
+    if (!active_(b) || (exceptRef && b.Ref === exceptRef)) return;
+    var k = dstr_(b.Date) + '|' + tstr_(b.Time); m[k] = (m[k] || 0) + (+b['No. of children'] || 1);
+  });
+  return m;
+}
+function prizeSlots_() {
+  var c = prizeCfg_(), used = kidsAt_(), cut = num_('CUTOFF_HOURS', 12), out = [];
+  var d = c.from, guard = 0;
+  while (d <= c.to && guard++ < 400) {
+    if (c.holidays.indexOf(d) < 0) {
+      var p = d.split('-'), wd = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay();
+      (PRIZE_WEEK[wd] || []).forEach(function (x) {
+        if (hoursUntil_(d, x[0]) < cut) return;
+        out.push({ d: d, t: x[0], label: label_(x[0]), cls: x[1], clsZh: PRIZE_ZH[x[1]] || x[1], left: Math.max(0, c.max - (used[d + '|' + x[0]] || 0)) });
+      });
+    }
+    var q = d.split('-'); d = Utilities.formatDate(new Date(Date.UTC(+q[0], +q[1] - 1, +q[2] + 1, 4)), 'UTC', 'yyyy-MM-dd');
+  }
+  return { ok: true, slots: out, max: c.max, holidays: c.holidays, from: c.from, to: c.to };
+}
+function prizeBookingRow_(swRef) {
+  return rows_('Bookings').filter(function (b) { return active_(b) && String(b.Notes).indexOf('Prize ' + swRef) === 0; })[0];
+}
+function prizeBookingOut_(swRef) {
+  var b = prizeBookingRow_(swRef); if (!b) return null;
+  var d = dstr_(b.Date), t = tstr_(b.Time), cls = prizeClass_(d, t) || String(b.Notes).split(' · ')[1] || '';
+  return { ref: String(b.Ref), date: d, time: t, label: label_(t), cls: cls, clsZh: PRIZE_ZH[cls] || cls, kids: +b['No. of children'] || 0,
+    changes: +b['Date changes'] || 0, maxChanges: num_('MAX_CHANGES', 2), canChange: (+b['Date changes'] || 0) < num_('MAX_CHANGES', 2) && hoursUntil_(d, t) >= num_('LOCK_HOURS', 24) };
+}
+function prizeBook_(b) {
+  var phone = normPhone_(b.phone), r = eventFind_(phone);
+  if (!r || String(r.Ref) !== String(b.ref || '')) return { ok: false, error: 'notfound' };
+  if (!/trial/i.test(String(r.Prize))) return { ok: false, error: 'not_trial' };
+  if (String(r.Status) !== 'Won' && String(r.Status) !== 'Used') return { ok: false, error: 'status_' + spinOut_(r).status };
+  var d = dstr_(b.date), t = tstr_(b.time), cls = prizeClass_(d, t);
+  if (!cls) return { ok: false, error: 'closed' };
+  if (hoursUntil_(d, t) < num_('CUTOFF_HOURS', 12)) return { ok: false, error: 'toolate' };
+  var kids = parentInfo_(phone).kids, n = Math.max(1, kids.length), old = prizeBookingRow_(String(r.Ref));
+  if (old) {
+    var info = prizeBookingOut_(String(r.Ref));
+    if (info.date === d && info.time === t) return { ok: true, booking: info };
+    if ((+old['Date changes'] || 0) >= num_('MAX_CHANGES', 2)) return { ok: false, error: 'limit' };
+    if (hoursUntil_(info.date, info.time) < num_('LOCK_HOURS', 24)) return { ok: false, error: 'locked_change' };
+  }
+  var used = kidsAt_(old ? old.Ref : '')[d + '|' + t] || 0;
+  if (used + n > prizeCfg_().max) return { ok: false, error: 'full', left: Math.max(0, prizeCfg_().max - used) };
+  if (old) {
+    moveBooking_(old, d, t, 'parent', true);
+    setCells_('Bookings', old._row, { Notes: 'Prize ' + r.Ref + ' · ' + cls });
+  } else {
+    var ref = newRef_(d);
+    append_('Bookings', {
+      Timestamp: now_(), Ref: ref, Status: 'Booked', Parent: String(r.Parent), Phone: phone, Email: parentInfo_(phone).email,
+      'No. of children': n, Children: kidsText_(kids), Date: d, Time: t, 'Booked by': 'spin prize',
+      'Date changes': 0, Notes: 'Prize ' + r.Ref + ' · ' + cls, 'Last updated': now_()
+    });
+    log_('parent', 'prize_book', ref, r.Ref + ' ' + d + ' ' + t + ' ' + cls);
+    notify_('Trial Class (Spin & Win prize) ' + ref, ['Ref: ' + ref, 'Prize: ' + r.Ref, 'Date: ' + d + ' ' + label_(t), 'Class: ' + cls,
+      'Parent: ' + r.Parent, 'Phone: +' + phone, 'Children (' + n + '): ' + kidsText_(kids)]);
+  }
+  return { ok: true, booking: prizeBookingOut_(String(r.Ref)) };
+}
 function eventFind_(phone) { return rows_('Spins').filter(function (r) { return String(r.Phone) === phone && String(r.Ref).indexOf('SW') === 0; })[0]; }
-function eventOut_(r) { return { ref: String(r.Ref), parent: mask_(r.Parent), spin: spinOut_(r), index: r.Prize ? indexOf_(String(r.Prize)) : -1 }; }
+function eventOut_(r) { return { ref: String(r.Ref), parent: mask_(r.Parent), spin: spinOut_(r), index: r.Prize ? indexOf_(String(r.Prize)) : -1,
+  kidsN: String(r.Children || '').split(';').filter(function (x) { return x.trim(); }).length, booking: prizeBookingOut_(String(r.Ref)) }; }
 function eventRegister_(b) {   // step 1: details before going to the physical wheel (one per phone number)
   if (setting_('SPIN_ENABLED', 'yes') !== 'yes') return { ok: false, error: 'spin_off' };
   var phone = normPhone_(b.phone), parent = clean_(b.parent, 80), kids = cleanKids_(b.kids);
