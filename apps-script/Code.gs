@@ -420,11 +420,12 @@ function prizeList_() {
 function publicPrizes_() {   // names only – weights stay on the server
   return { ok: true, enabled: setting_('SPIN_ENABLED', 'yes') === 'yes', prizes: prizeList_().map(function (p) { return { en: p.en, zh: p.zh, worth: p.worth }; }) };
 }
+function ts_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm:ss') : String(v || ''); }
 function spinOut_(s) {
   var st = String(s.Status), exp = dstr_(s.Expires);
   if (st === 'Won' && exp && exp < today_()) st = 'Expired';
   var zh = prizeList_().filter(function (p) { return p.en === String(s.Prize); })[0];
-  return { prize: String(s.Prize), prizeZh: zh ? zh.zh : String(s.Prize), status: st, expires: exp, code: String(s.Code), at: String(s.Timestamp) };
+  return { prize: String(s.Prize), prizeZh: zh ? zh.zh : String(s.Prize), status: st, expires: exp, code: String(s.Code), at: ts_(s.Timestamp) };
 }
 function spin_(b) {
   if (setting_('SPIN_ENABLED', 'yes') !== 'yes') return { ok: false, error: 'spin_off' };
@@ -518,7 +519,7 @@ function staffSpins_(b) {
   if (qd.charAt(0) === '0') qd = '6' + qd;
   var list = rows_('Spins').map(function (r) {
     var o = spinOut_(r);
-    return { ref: String(r.Ref), at: String(r.Timestamp), parent: String(r.Parent), phone: String(r.Phone), kids: String(r.Children),
+    return { ref: String(r.Ref), at: ts_(r.Timestamp), parent: String(r.Parent), phone: String(r.Phone), kids: String(r.Children),
       prize: o.prize, prizeZh: o.prizeZh, status: o.status, expires: o.expires, code: o.code, usedAt: String(r['Used at']) };
   }).filter(function (x) {
     if (!q) return true;
