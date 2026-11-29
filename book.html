@@ -40,6 +40,8 @@
 .cf button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .dh{font-weight:800;margin:14px 0 6px;color:var(--plum)}
 #app .slots{grid-template-columns:1fr 1fr}
+#app .slots.s3{grid-template-columns:1fr 1fr 1fr}
+#app .slots.s3 .slot{text-align:center;padding:10px 4px}
 .slot .c{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:1px 8px;margin:3px 0;color:#fff;background:#2f9bd9}
 .slot .c.Chinese{background:#e53935}.slot .c.Bilingual{background:#8e44ad}
 .slot.taken .c{background:#bbb}
@@ -69,6 +71,10 @@ var T = {
   e_noapi: 'The booking system is not connected yet.',
   h_mine: 'Your registrations', welcome: 'Welcome back, {n}.', new_reg: 'Register another Trial Class', home: 'Home',
   pay: { 'Pending check': 'Payment being checked', Verified: 'Payment verified', Rejected: 'Payment not received' }, class_on: 'Class date: {d}',
+  b_sub: 'Brain Test Analysis · HQ Petaling Jaya', b_hero: 'Book a Brain Test Analysis', b_hero_p: 'At Genius Mind Academy HQ, Petaling Jaya. A 30-minute test for each child, with a full analysis report.',
+  b_h_date: 'Choose the test date and time', brain_one: 'Each test takes 30 minutes.', brain_multi: 'You have {n} children, so we test them one after another ({m} minutes). Pick the start time.',
+  nofit: 'Not enough time', until: 'to', taken: 'Taken', open_s: 'Available', b_when: 'Test date', b_cls: 'Service', b_tap_day: 'Tap a date with a green dot to see the times.',
+  b_done_p2: 'Thank you! Your time is reserved. We will check your payment and confirm on WhatsApp.', b_consent: 'I agree that Genius Mind Academy may collect and use my details to arrange this brain test and contact me about it (PDPA).',
   h_date: 'Choose the class date', step_lang: 'Which class language? (optional)', all: 'All', holiday: 'Holiday', lg_open: 'Seats available', full: 'Full',
   left: 'seats left', loading: 'Loading dates…', pick_time: 'choose a time', tap_day: 'Tap a date with a green dot to see the class times.', no_slots: 'No dates are open right now. Please WhatsApp us.',
   e_date: 'Please choose a date and time.', need_seats: 'You are booking for {n} child(ren), so the class needs {n} free seats.', when: 'Class date', cls: 'Class', location: 'Location', call: 'Call',
@@ -97,6 +103,10 @@ var T = {
   e_noapi: '预约系统尚未连接。',
   h_mine: '您的报名', welcome: '欢迎回来，{n}。', new_reg: '再报名一次试课', home: '首页',
   pay: { 'Pending check': '付款核对中', Verified: '已确认付款', Rejected: '未收到付款' }, class_on: '上课日期：{d}',
+  b_sub: '脑测分析 · 总部 Petaling Jaya', b_hero: '预约脑测分析', b_hero_p: '在 Genius Mind Academy 总部（Petaling Jaya）进行，每位孩子测试 30 分钟，附完整分析报告。',
+  b_h_date: '选择测试日期和时间', brain_one: '每次测试 30 分钟。', brain_multi: '您有 {n} 位孩子，会一个接一个测试（共 {m} 分钟），请选开始时间。',
+  nofit: '时间不够', until: '至', taken: '已订', open_s: '可预约', b_when: '测试日期', b_cls: '项目', b_tap_day: '请点有绿点的日期，查看可预约的时间。',
+  b_done_p2: '谢谢！时间已为您保留。我们核对付款后，会通过 WhatsApp 确认。', b_consent: '我同意 Genius Mind Academy 为安排这次脑测及联络我而收集和使用我的资料（PDPA）。',
   h_date: '选择上课日期', step_lang: '想上哪种语言的班？（可不选）', all: '全部', holiday: '公假', lg_open: '还有位子', full: '已满',
   left: '个位子', loading: '正在载入日期…', pick_time: '请选时间', tap_day: '请点有绿点的日期，查看上课时间。', no_slots: '目前没有开放的日期，请 WhatsApp 我们。',
   e_date: '请选择日期和时间。', need_seats: '您报名 {n} 位孩子，这一班需要有 {n} 个空位。', when: '上课日期', cls: '班别', location: '上课地点', call: '致电',
@@ -125,7 +135,7 @@ function fresh(lang) {
 var S = fresh(/^zh/i.test(navigator.language || '') ? 'zh' : 'en');
 var app = document.getElementById('app');
 var N_BRANCHES = TRIAL.BRANCHES.reduce(function (a, g) { return a + g.list.length; }, 0);
-function t(k, v) { var s = T[S.lang][k]; if (v) for (var x in v) s = s.replace('{' + x + '}', v[x]); return s; }
+function t(k, v) { var s = (BRAIN && T[S.lang]['b_' + k] !== undefined) ? T[S.lang]['b_' + k] : T[S.lang][k]; if (v) for (var x in v) s = s.replace('{' + x + '}', v[x]); return s; }
 function L(o) { return S.lang === 'zh' ? o.zh : o.en; }
 function errOf(j) { if (!j) return t('e_net'); if (j.error === 'no_api') return t('e_noapi'); return T[S.lang].err[j.error] || t('e_net'); }
 function steps(cur) { return '<div class="steps">' + T[S.lang].steps.map(function (s, i) { return '<div class="st ' + (i < cur ? 'done' : i === cur ? 'cur' : '') + '"><div class="dot">' + (i < cur ? '✓' : i + 1) + '</div>' + s + '</div>'; }).join('') + '</div>'; }
@@ -133,7 +143,8 @@ function bad(b) { return S.showBad && b ? ' class="err"' : ''; }
 function pkgOf(id) { return TRIAL.PACKAGES.filter(function (p) { return p.id === id; })[0]; }
 function modeOf(id) { return TRIAL.MODES.filter(function (m) { return m.id === id; })[0]; }
 function langOf(id) { return TRIAL.LANGS.filter(function (m) { return m.id === id; })[0]; }
-var PRICE = 39;
+var BRAIN = /[?&]type=brain/.test(location.search), PRICE = BRAIN ? 388 : 39;
+if (BRAIN) document.title = 'Book a Brain Test Analysis – Genius Mind Academy HQ';
 function total() { return PRICE * S.kids.length; }
 function opt(v, label, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; }
 function kidAgeOk(c) { return +c.age >= 2 && +c.age <= 17; }
@@ -145,7 +156,7 @@ function render() {
   var bar = { show: false, back: '', next: '' }, h = '';
   if (S.stage === 'phone') {
     h = '<div class="hero"><h1>' + t('hero') + '</h1><p>' + t('hero_p', { n: N_BRANCHES }) + '</p>' +
-      '<div style="margin-top:10px"><span class="price-was">RM' + TRIAL.ORIGINAL_PRICE + '</span><span class="big">RM39</span> <span class="pill">🎉 ' + t('promo') + ' · ' + t('per_child') + '</span></div></div>' + steps(0) +
+      '<div style="margin-top:10px">' + (BRAIN ? '' : '<span class="price-was">RM' + TRIAL.ORIGINAL_PRICE + '</span>') + '<span class="big">RM' + PRICE + '</span> <span class="pill">' + (BRAIN ? '' : '🎉 ' + t('promo') + ' · ') + t('per_child') + '</span></div></div>' + steps(0) +
       '<div class="card"><h3>' + t('h_phone') + '</h3><p class="small">' + t('p_phone') + '</p><label class="f">' + t('phone') + '</label><input type="tel" id="phone" inputmode="tel" autocomplete="tel" placeholder="' + t('phone_ph') + '" value="' + esc(S.phone) + '">' +
       (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') + '<button class="btn pri" id="go" style="width:100%;margin-top:12px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? t('checking') : t('next')) + '</button></div>' + infoBox();
   } else if (S.stage === 'mine') {
@@ -183,7 +194,7 @@ function render() {
       '<dt>' + t('who') + '</dt><dd>' + esc(S.parent) + '</dd><dt>' + t('ph') + '</dt><dd>' + esc(showPhone(S.phone)) + '</dd>' +
       '<dt>' + t('when') + '</dt><dd>' + esc(dLabel(sl.d)) + '<br>' + esc(sl.label) + '</dd><dt>' + t('cls') + '</dt><dd>' + esc(clsName(sl)) + '</dd>' +
       '<dt>' + t('kids') + '</dt><dd>' + S.kids.map(function (c) { return esc(c.name) + ' (' + esc(c.age) + ')'; }).join('<br>') + '</dd></dl>' +
-      '<div class="total"><span>' + t('total') + '<br><small class="small">RM' + PRICE + ' × ' + S.kids.length + ' · <s>RM' + TRIAL.ORIGINAL_PRICE * S.kids.length + '</s></small></span><b>RM' + total() + '</b></div></div>' +
+      '<div class="total"><span>' + t('total') + '<br><small class="small">RM' + PRICE + ' × ' + S.kids.length + (BRAIN ? '' : ' · <s>RM' + TRIAL.ORIGINAL_PRICE * S.kids.length + '</s>') + '</small></span><b>RM' + total() + '</b></div></div>' +
       '<div class="card bank"><div class="small">' + t('acct_name') + '</div><div style="font-weight:800">' + esc(TRIAL.BANK.name) + '</div>' +
       '<div class="small" style="margin-top:8px">' + t('bank') + '</div><div style="font-weight:800">' + esc(TRIAL.BANK.bank) + '</div>' +
       '<div class="small" style="margin-top:8px">' + t('acct_no') + '</div><div><span class="acct">' + esc(TRIAL.BANK.account) + '</span><button class="copy" id="copy">' + (S.copied ? t('copied') : t('copy')) + '</button></div>' +
@@ -208,15 +219,32 @@ function dLabel(d) {
   return S.lang === 'zh' ? (+p[1]) + '月' + (+p[2]) + '日（' + T.zh.days[wd] + '）' : T.en.days[wd] + ', ' + (+p[2]) + ' ' + T.en.months[+p[1] - 1].slice(0, 3) + ' ' + p[0];
 }
 function clsName(o) { return S.lang === 'zh' ? o.clsZh : o.cls; }
-function loadSlots() { S.slots = null; apiGet('prize_slots', function (j) { S.slots = j && j.ok ? j.slots : []; S.slotInfo = j && j.ok ? j : null; if (S.stage === 'date') render(); }); }
-function selSlot() { if (!S.sel || !S.slots) return null; var q = S.sel.split('|'); return S.slots.filter(function (x) { return x.d === q[0] && x.t === q[1]; })[0] || null; }
+function loadSlots() { S.slots = null; apiGet('prize_slots' + (BRAIN ? '&kind=brain' : ''), function (j) { S.slots = j && j.ok ? j.slots : []; S.slotInfo = j && j.ok ? j : null; if (S.stage === 'date') render(); }); }
+function selSlot() {
+  if (!S.sel || !S.slots) return null; var q = S.sel.split('|'), x = S.slots.filter(function (y) { return y.d === q[0] && y.t === q[1]; })[0];
+  if (!x || !BRAIN) return x || null;
+  var st = +q[1].split(':')[0] * 60 + +q[1].split(':')[1], en = st + S.kids.length * ((S.slotInfo && S.slotInfo.mins) || 30);
+  function lb(m) { var hh = Math.floor(m / 60); return (hh % 12 || 12) + ':' + ('0' + m % 60).slice(-2) + (hh < 12 ? 'am' : 'pm'); }
+  return { d: x.d, t: x.t, label: lb(st) + '–' + lb(en), cls: 'Brain Test Analysis', clsZh: '脑测分析' };
+}
 function calHtml() {
   if (!S.slots) return '<p class="small" style="text-align:center">' + t('loading') + '</p>';
   var cl = S.cf, need = S.kids.length, byDay = {}, h = '';
   S.slots.forEach(function (x) { if (!cl || x.cls === cl) (byDay[x.d] = byDay[x.d] || []).push(x); });
-  function open(x) { return x.left >= need; }
-  h += '<p class="small" style="text-align:center;margin:0">' + t('step_lang') + '</p><div class="cf">' + [['', t('all')], ['English Class', S.lang === 'zh' ? '英文班' : 'English'], ['Chinese Class', S.lang === 'zh' ? '中文班' : 'Chinese'], ['Bilingual Class', S.lang === 'zh' ? '双语班' : 'Bilingual']]
+  var dur = (S.slotInfo && S.slotInfo.mins) || 30;
+  function mn(tm) { var q = tm.split(':'); return +q[0] * 60 + +q[1]; }
+  function hm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+  function lb(m) { var hh = Math.floor(m / 60); return (hh % 12 || 12) + ':' + ('0' + m % 60).slice(-2) + (hh < 12 ? 'am' : 'pm'); }
+  function open(x) {
+    if (!BRAIN) return x.left >= need;
+    var L = byDay[x.d] || [];
+    for (var n = 0; n < need; n++) { var tm = hm(mn(x.t) + n * dur), s0 = L.filter(function (y) { return y.t === tm; })[0]; if (!s0 || s0.left < 1) return false; }
+    return true;
+  }
+  if (BRAIN) h += '<p class="small" style="text-align:center;margin:0 0 10px">' + esc((need > 1 ? t('brain_multi') : t('brain_one')).replace('{n}', need).replace('{m}', need * dur)) + '</p>';
+  else h += '<p class="small" style="text-align:center;margin:0">' + t('step_lang') + '</p><div class="cf">' + [['', t('all')], ['English Class', S.lang === 'zh' ? '英文班' : 'English'], ['Chinese Class', S.lang === 'zh' ? '中文班' : 'Chinese'], ['Bilingual Class', S.lang === 'zh' ? '双语班' : 'Bilingual']]
     .map(function (c) { return '<button data-cf="' + c[0] + '"' + (cl === c[0] ? ' class="on"' : '') + '>' + c[1] + '</button>'; }).join('') + '</div>';
+  if (BRAIN) h = h.replace(/<div class="cf">[\s\S]*$/, '');
   var info = S.slotInfo || {}, from = info.from || '2026-12-08', to = info.to || '2027-01-31', hol = info.holidays || [];
   if (!S.cm) { var f0 = Object.keys(byDay).sort()[0] || from; S.cm = f0.slice(0, 7); }
   var y = +S.cm.slice(0, 4), mo = +S.cm.slice(5, 7), wd = weekday(S.cm + '-01'), nd = new Date(Date.UTC(y, mo, 0)).getUTCDate();
@@ -231,11 +259,13 @@ function calHtml() {
   }
   h += '</div><div class="legend"><span><i class="lg ok"></i>' + t('lg_open') + '</span><span><i class="lg full"></i>' + t('full') + '</span></div></div>';
   if (!Object.keys(byDay).length) h += '<div class="note">' + t('no_slots') + '</div>';
-  if (need > 1) h += '<p class="small" style="text-align:center">' + t('need_seats', { n: need }).replace('{n}', need) + '</p>';
+  if (need > 1 && !BRAIN) h += '<p class="small" style="text-align:center">' + t('need_seats', { n: need }).replace('{n}', need) + '</p>';
   if (S.cd && byDay[S.cd]) {
-    h += '<div class="dh">' + esc(dLabel(S.cd)) + ' · ' + t('pick_time') + '</div><div class="slots">';
+    h += '<div class="dh">' + esc(dLabel(S.cd)) + ' · ' + t('pick_time') + '</div><div class="slots' + (BRAIN ? ' s3' : '') + '">';
     byDay[S.cd].forEach(function (x) {
       var full = !open(x), key = x.d + '|' + x.t;
+      if (BRAIN) { h += '<button class="slot' + (full ? ' taken' : '') + (S.sel === key ? ' sel' : '') + '" data-slot="' + key + '"' + (full ? ' disabled' : '') + '><b>' + lb(mn(x.t)) + '</b><span>' +
+        (full ? (x.left < 1 ? t('taken') : t('nofit')) : need > 1 ? t('until') + ' ' + lb(mn(x.t) + need * dur) : t('open_s')) + '</span></button>'; return; }
       h += '<button class="slot' + (full ? ' taken' : '') + (S.sel === key ? ' sel' : '') + '" data-slot="' + key + '"' + (full ? ' disabled' : '') + '><b>' + esc(x.label) + '</b>' +
         '<div class="c ' + x.cls.split(' ')[0] + '">' + esc(clsName(x)) + '</div><br><span>' + (full ? t('full') : x.left + ' ' + t('left')) + '</span></button>';
     });
@@ -343,7 +373,7 @@ document.addEventListener('click', function (e) {
       if (!S.slip) { S.err = t('e_slip'); S.showBad = true; render(); return; }
       S.busy = true; S.err = ''; render();
       var q = S.sel.split('|');
-      api({ action: 'paid_book', phone: S.phone, parent: S.parent.trim(), email: S.email.trim(), date: q[0], time: q[1], kids: S.kids.map(function (c) { return { name: c.name.trim(), age: +c.age }; }),
+      api({ action: 'paid_book', phone: S.phone, parent: S.parent.trim(), email: S.email.trim(), date: q[0], time: q[1], kind: BRAIN ? 'brain' : 'trial', kids: S.kids.map(function (c) { return { name: c.name.trim(), age: +c.age }; }),
         slip: { name: S.slip.name, type: S.slip.type, data: S.slip.data } }, function (j) {
         S.busy = false;
         if (j && j.ok) { S.info = S.info || {}; S.info.regs = j.regs; S.done = { ref: j.ref, amount: j.amount, date: j.date, label: j.label, cls: j.cls, clsZh: j.clsZh, n: S.kids.length }; go('done'); }

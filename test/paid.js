@@ -20,3 +20,12 @@ ok(x.error === 'full' && x.left === 2, 'paid 3 kids refused, 2 left');
 const reg = sheets.Registrations.data, h = reg[0];
 ok(reg.length === 2 && reg[1][h.indexOf('Class date (staff)')].includes('2026-12-12'), 'Registrations row with class date');
 console.log(f ? f + ' FAILED' : 'ALL PASSED');
+// paid brain test shares slots with prize brain test
+let pb = call(Object.assign({}, base, { kind: 'brain', phone: '0141000009', kids: kids(2), date: '2026-12-09', time: '10:00' }));
+ok(pb.ok && pb.amount === 776 && pb.label === '10:00am–11:00am', 'paid brain 2 kids RM776 ' + pb.label);
+const bs = JSON.parse(ctx.doGet({ parameter: { action: 'prize_slots', kind: 'brain' } }).t).slots.filter(s => s.d === '2026-12-09');
+ok(bs.filter(s => s.left === 0).map(s => s.t).join() === '10:00,10:30', 'brain slots taken');
+ok(call(Object.assign({}, base, { kind: 'brain', phone: '0141000010', kids: kids(1), date: '2026-12-09', time: '10:30' })).error === 'full', 'overlap refused');
+ok(call(Object.assign({}, base, { kind: 'brain', phone: '0141000010', kids: kids(1), date: '2026-12-09', time: '12:30' })).error === 'closed', 'lunch closed');
+ok(get('prize_slots').slots.find(s => s.d === '2026-12-09').left === 10, 'brain does not use trial seats');
+console.log(f ? f + ' FAILED' : 'ALL PASSED (with brain)');

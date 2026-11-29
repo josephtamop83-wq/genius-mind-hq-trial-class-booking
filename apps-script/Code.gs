@@ -419,40 +419,45 @@ function paidBook_(b) {
   if (!parent) return { ok: false, error: 'parent' };
   if (!kids) return { ok: false, error: 'kids' };
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'email' };
-  var d = dstr_(b.date), t = tstr_(b.time), cls = prizeClass_(d, t), n = kids.length;
+  var brain = b.kind === 'brain', d = dstr_(b.date), t = tstr_(b.time), n = kids.length;
+  var cls = brain ? (brainTimes_(d).indexOf(t) >= 0 ? 'Brain Test' : '') : prizeClass_(d, t);
   if (!cls) return { ok: false, error: 'closed' };
   if (hoursUntil_(d, t) < num_('CUTOFF_HOURS', 12)) return { ok: false, error: 'toolate' };
-  var used = kidsAt_()[d + '|' + t] || 0, max = prizeCfg_().max;
-  if (used + n > max) return { ok: false, error: 'full', left: Math.max(0, max - used) };
+  if (brain) { var fit = brainFits_(d, t, n, ''); if (fit) return { ok: false, error: fit }; }
+  else {
+    var used = kidsAt_()[d + '|' + t] || 0, max = prizeCfg_().max;
+    if (used + n > max) return { ok: false, error: 'full', left: Math.max(0, max - used) };
+  }
   var slip = b.slip || {}, ext = SLIP_TYPES[String(slip.type || '').toLowerCase()];
   if (!ext || !slip.data) return { ok: false, error: 'slip' };
   var bytes;
   try { bytes = Utilities.base64Decode(String(slip.data)); } catch (x) { return { ok: false, error: 'slip' }; }
   if (!bytes.length || bytes.length > SLIP_MAX_BYTES) return { ok: false, error: 'slip_size' };
   ensureTab_('Registrations');
-  var ref = regRef_(), price = num_('PAID_TRIAL_PRICE', 39), amount = price * n, when = d + ' ' + label_(t);
+  var ref = regRef_(), price = brain ? num_('PAID_BRAIN_PRICE', 388) : num_('PAID_TRIAL_PRICE', 39), amount = price * n;
+  var lbl = brain ? labelM_(t, n * brainCfg_().mins) : label_(t), when = d + ' ' + lbl, pkgName = brain ? 'Brain Test Analysis' : '90-Minute Trial Class';
   var file = slipFolder_().createFile(Utilities.newBlob(bytes, slip.type, ref + ' ' + parent.replace(/[\\/:*?"<>|]/g, '') + ' slip.' + ext));
   var kidsTxt = kids.map(function (c) { return c.name + ' (' + c.age + ')'; }).join('; ');
   append_('Registrations', {
     Timestamp: now_(), Ref: ref, Payment: 'Pending check', Status: 'New', Parent: parent, Phone: phone, Email: email,
-    'Class type': 'Physical (HQ)', Branch: 'HQ Petaling Jaya', Language: cls, Package: '90-Minute Trial Class', 'No. of children': n, Children: kidsTxt,
+    'Class type': 'Physical (HQ)', Branch: 'HQ Petaling Jaya', Language: brain ? '' : cls, Package: pkgName, 'No. of children': n, Children: kidsTxt,
     'Amount (RM)': amount, 'Bank slip': file.getUrl(), 'Class date (staff)': when + ' · ' + cls, Notes: clean_(b.notes, 300), 'Last updated': now_()
   });
   var bref = newRef_(d);
   append_('Bookings', {
     Timestamp: now_(), Ref: bref, Status: 'Booked', Parent: parent, Phone: phone, Email: email, 'No. of children': n, Children: kidsTxt,
-    Date: d, Time: t, 'Booked by': 'paid RM' + amount, 'Date changes': 0, Notes: 'Paid ' + ref + ' · ' + cls + ' · payment pending check', 'Last updated': now_()
+    Date: d, Time: t, 'Booked by': 'paid RM' + amount, 'Date changes': 0, Notes: (brain ? 'Brain ' : 'Paid ') + ref + ' · ' + cls + ' · paid, payment pending check', 'Last updated': now_()
   });
   var p = rows_('Parents').filter(function (r) { return String(r.Phone) === phone; })[0];
   if (p) setCells_('Parents', p._row, { Parent: parent, Email: email, 'Last updated': now_() });
   else append_('Parents', { Phone: phone, Parent: parent, Email: email, Created: now_(), 'Last updated': now_() });
   log_('parent', 'paid_book', ref, bref + ' ' + when + ' ' + cls + ' x' + n);
-  notify_('New paid Trial Class ' + ref + ' (RM' + amount + ') ' + when, [
+  notify_('New paid ' + pkgName + ' ' + ref + ' (RM' + amount + ') ' + when, [
     'Ref: ' + ref + ' / booking ' + bref, 'Date: ' + when, 'Class: ' + cls, 'Parent: ' + parent, 'Phone: +' + phone, email ? 'Email: ' + email : '',
     'Children (' + n + '): ' + kidsTxt, 'Amount: RM' + amount, 'Bank slip: ' + file.getUrl(),
     '', 'Please check the slip and set Payment to "Verified" in the Registrations tab.'
   ]);
-  return { ok: true, ref: ref, booking: bref, amount: amount, date: d, time: t, label: label_(t), cls: cls, clsZh: PRIZE_ZH[cls] || cls, regs: regsOf_(phone) };
+  return { ok: true, ref: ref, booking: bref, amount: amount, date: d, time: t, label: lbl, cls: cls, clsZh: brain ? '脑测分析' : PRIZE_ZH[cls] || cls, regs: regsOf_(phone) };
 }
 
 /* ------------------------------------------------------------ spin & win */
