@@ -1,0 +1,31 @@
+const { ctx, sheets } = require('./mock');
+const call = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).t);
+const getK = (a, k) => JSON.parse(ctx.doGet({ parameter: { action: a, kind: k } }).t);
+let f = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) f++; };
+getK('prizes');
+const sl = getK('prize_slots', 'brain');
+const day = sl.slots.filter(s => s.d === '2026-12-08');
+ok(day.length === 14 && day[0].t === '09:00' && day[6].t === '12:00' && day[7].t === '13:30' && day[13].t === '16:30', 'Tue 14 slots, lunch skipped: ' + day.map(s => s.t).join(' '));
+ok(day[0].label === '9:00am–9:30am' && day[0].left === 1, 'label/left');
+ok(!sl.slots.some(s => ['2026-12-11', '2026-12-25', '2027-01-01', '2027-01-22'].includes(s.d)), 'holidays off');
+ok(!sl.slots.some(s => [0, 1].includes(new Date(s.d + 'T00:00Z').getUTCDay())), 'no Sun/Mon');
+ok(sl.slots.some(s => s.d === '2026-12-10') && sl.slots.some(s => s.d === '2026-12-12'), 'Thu, Sat open');
+function winner(ph, nk, prize) {
+  const kids = Array.from({ length: nk }, (_, i) => ({ name: 'ZZ TEST ' + ph + '-' + i, gender: 'F', age: 7 }));
+  const r = call({ action: 'event_register', phone: ph, parent: 'ZZ TEST ' + ph, kids, consent: true });
+  call({ action: 'event_pick', phone: ph, ref: r.ref, prize }); return r.ref;
+}
+const A = winner('0131000001', 2, 0), B = winner('0131000002', 1, 0), C = winner('0131000003', 1, 1), D = winner('0131000004', 1, 2);
+ok(call({ action: 'prize_book', phone: '0131000004', ref: D, date: '2026-12-08', time: '09:00' }).error === 'not_trial', 'mystery gift cannot book');
+ok(call({ action: 'prize_book', phone: '0131000001', ref: A, date: '2026-12-08', time: '12:00' }).error === 'closed', '2 kids at 12:00 runs into lunch');
+ok(call({ action: 'prize_book', phone: '0131000001', ref: A, date: '2026-12-08', time: '12:30' }).error === 'closed', '12:30 closed');
+let a = call({ action: 'prize_book', phone: '0131000001', ref: A, date: '2026-12-08', time: '10:00' });
+ok(a.ok && a.booking.kind === 'brain' && a.booking.label === '10:00am–11:00am' && a.booking.kids === 2, 'A 2 kids 10:00–11:00');
+ok(call({ action: 'prize_book', phone: '0131000002', ref: B, date: '2026-12-08', time: '10:30' }).error === 'full', 'B 10:30 taken by A second child');
+ok(call({ action: 'prize_book', phone: '0131000002', ref: B, date: '2026-12-08', time: '11:00' }).ok, 'B 11:00 ok');
+const s2 = getK('prize_slots', 'brain').slots.filter(s => s.d === '2026-12-08');
+ok(s2.filter(s => s.left === 0).map(s => s.t).join() === '10:00,10:30,11:00', 'used slots shown full');
+ok(call({ action: 'prize_book', phone: '0131000003', ref: C, date: '2026-12-08', time: '14:30' }).ok, 'trial class on Tue 14:30 not affected by brain');
+ok(call({ action: 'prize_book', phone: '0131000001', ref: A, date: '2026-12-08', time: '09:30' }).booking.label === '9:30am–10:30am', 'A moves to 9:30 (overlap with own old slot is fine)');
+ok(getK('prize_slots', 'brain').slots.find(s => s.d === '2026-12-08' && s.t === '10:30').left === 1, '10:30 freed after move');
+console.log(f ? f + ' FAILED' : 'ALL PASSED');

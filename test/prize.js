@@ -18,9 +18,9 @@ function winner(ph, nk, prize) {
   call({ action: 'event_pick', phone: ph, ref: r.ref, prize });
   return r.ref;
 }
-const A = winner('0121000001', 3, 1), B = winner('0121000002', 3, 1), B2 = winner('0121000005', 3, 1), C = winner('0121000003', 2, 1), D = winner('0121000004', 1, 0);
+const A = winner('0121000001', 3, 1), B = winner('0121000002', 3, 1), B2 = winner('0121000005', 3, 1), C = winner('0121000003', 2, 1), D = winner('0121000004', 1, 2);
 const slot = { date: '2026-12-12', time: '09:00' };
-ok(call(Object.assign({ action: 'prize_book', phone: '0121000004', ref: D }, slot)).error === 'not_trial', 'brain test prize cannot book');
+ok(call(Object.assign({ action: 'prize_book', phone: '0121000004', ref: D }, slot)).error === 'not_trial', 'mystery gift cannot book');
 ok(call(Object.assign({ action: 'prize_book', phone: '0121000001', ref: A }, { date: '2026-12-25', time: '14:30' })).error === 'closed', 'holiday rejected');
 ok(call(Object.assign({ action: 'prize_book', phone: '0121000001', ref: A }, { date: '2026-12-12', time: '10:00' })).error === 'closed', 'wrong time rejected');
 let a = call(Object.assign({ action: 'prize_book', phone: '0121000001', ref: A }, slot));

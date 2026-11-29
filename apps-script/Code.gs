@@ -73,7 +73,7 @@ function doGet(e) {
   var a = (e && e.parameter && e.parameter.action) || '';
   if (a === 'booked') return out_(openSlots_());
   if (a === 'prizes') return out_(publicPrizes_());
-  if (a === 'prize_slots') return out_(prizeSlots_());
+  if (a === 'prize_slots') return out_(e.parameter.kind === 'brain' ? brainSlots_() : prizeSlots_());
   return out_({ ok: true, app: 'gma-hq' });
 }
 
@@ -180,6 +180,7 @@ function setting_(k, def) {
 function num_(k, def) { var v = parseFloat(setting_(k, '')); return isNaN(v) ? def : v; }
 function log_(who, action, ref, details) { try { append_('Log', { Timestamp: now_(), Who: who, Action: action, Ref: ref, Details: details }); } catch (x) {} }
 function active_(b) { return b.Status !== 'Cancelled'; }
+function isBrain_(b) { return String(b.Notes || '').indexOf('Brain ') === 0; }
 
 /* ------------------------------------------------------------ availability */
 
@@ -194,7 +195,7 @@ function capMap_() {   // 'date|time' → parents per slot
 function countMap_(exceptRef) {
   var m = {};
   rows_('Bookings').forEach(function (b) {
-    if (!active_(b) || (exceptRef && b.Ref === exceptRef)) return;
+    if (!active_(b) || isBrain_(b) || (exceptRef && b.Ref === exceptRef)) return;
     var k = dstr_(b.Date) + '|' + tstr_(b.Time); m[k] = (m[k] || 0) + 1;
   });
   return m;
@@ -235,7 +236,7 @@ function bookingsOf_(phone) {
   return rows_('Bookings').filter(function (b) { return String(b.Phone) === phone && active_(b); }).map(function (b) {
     var d = dstr_(b.Date), t = tstr_(b.Time), used = +b['Date changes'] || 0, sp = spins.filter(function (s) { return s.Ref === b.Ref; })[0];
     return {
-      ref: b.Ref, status: b.Status, date: d, time: t, label: label_(t), kids: +b['No. of children'] || 0,
+      ref: b.Ref, status: b.Status, date: d, time: t, label: isBrain_(b) ? labelM_(t, (+b['No. of children'] || 1) * brainCfg_().mins) : label_(t), kids: +b['No. of children'] || 0,
       changes: used, maxChanges: lim, lockHours: lock,
       canChange: used < lim && hoursUntil_(d, t) >= lock, past: hoursUntil_(d, t) < 0,
       spin: sp ? spinOut_(sp) : null
@@ -499,7 +500,7 @@ function prizeClass_(d, t) {   // the class at this date/time, or '' if it is no
 function kidsAt_(exceptRef) {   // children already booked per 'date|time'
   var m = {};
   rows_('Bookings').forEach(function (b) {
-    if (!active_(b) || (exceptRef && b.Ref === exceptRef)) return;
+    if (!active_(b) || isBrain_(b) || (exceptRef && b.Ref === exceptRef)) return;
     var k = dstr_(b.Date) + '|' + tstr_(b.Time); m[k] = (m[k] || 0) + (+b['No. of children'] || 1);
   });
   return m;
@@ -519,21 +520,82 @@ function prizeSlots_() {
   }
   return { ok: true, slots: out, max: c.max, holidays: c.holidays, from: c.from, to: c.to };
 }
+/* Brain Test Analysis prize: 30-minute slots, one child per slot (BRAIN_PER_SLOT); a parent with
+   several children gets consecutive slots starting at the time they pick. */
+function brainCfg_() {
+  return {
+    from: dstr_(setting_('BRAIN_FROM', '2026-12-08')), to: dstr_(setting_('BRAIN_TO', '2027-01-31')),
+    per: num_('BRAIN_PER_SLOT', 1), mins: num_('BRAIN_MIN', 30),
+    days: setting_('BRAIN_DAYS', '2,3,4,5,6').split(/[,\s]+/).map(Number),
+    sessions: setting_('BRAIN_SESSIONS', '09:00-12:30,13:30-17:00').split(/[,\s]+/).filter(String).map(function (x) { return x.split('-').map(tstr_); }),
+    holidays: setting_('BRAIN_HOLIDAYS', setting_('PRIZE_TRIAL_HOLIDAYS', '2026-12-11,2026-12-25,2027-01-01,2027-01-22')).split(/[,\s]+/).map(dstr_).filter(validDate_)
+  };
+}
+function mins_(t) { var q = t.split(':'); return +q[0] * 60 + +q[1]; }
+function hhmm_(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+function labelM_(t, len) {
+  function f(m) { var h = Math.floor(m / 60) % 24, mm = m % 60; return (h % 12 || 12) + ':' + ('0' + mm).slice(-2) + (h < 12 ? 'am' : 'pm'); }
+  return f(mins_(t)) + '–' + f(mins_(t) + len);
+}
+function brainTimes_(d) {   // the day's slot start times, [] if closed
+  var c = brainCfg_();
+  if (!validDate_(d) || d < c.from || d > c.to || c.holidays.indexOf(d) >= 0) return [];
+  var p = d.split('-'), wd = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay();
+  if (c.days.indexOf(wd) < 0) return [];
+  var out = [];
+  c.sessions.forEach(function (s) { for (var m = mins_(s[0]); m + c.mins <= mins_(s[1]); m += c.mins) out.push(hhmm_(m)); });
+  return out;
+}
+function brainUsed_(exceptRef) {   // children tested per 'date|time'
+  var m = {}, len = brainCfg_().mins;
+  rows_('Bookings').forEach(function (b) {
+    if (!active_(b) || !isBrain_(b) || (exceptRef && b.Ref === exceptRef)) return;
+    var d = dstr_(b.Date), t0 = mins_(tstr_(b.Time)), n = +b['No. of children'] || 1;
+    for (var i = 0; i < n; i++) { var k = d + '|' + hhmm_(t0 + i * len); m[k] = (m[k] || 0) + 1; }
+  });
+  return m;
+}
+function brainFits_(d, t, n, exceptRef) {   // '' if n children can start at d t, else an error code
+  var c = brainCfg_(), times = brainTimes_(d), used = brainUsed_(exceptRef);
+  if (times.indexOf(t) < 0) return 'closed';
+  for (var i = 0; i < n; i++) {
+    var ti = hhmm_(mins_(t) + i * c.mins);
+    if (times.indexOf(ti) < 0) return 'closed';
+    if ((used[d + '|' + ti] || 0) >= c.per) return 'full';
+  }
+  return '';
+}
+function brainSlots_() {
+  var c = brainCfg_(), used = brainUsed_(), cut = num_('CUTOFF_HOURS', 12), out = [], d = c.from, guard = 0;
+  while (d <= c.to && guard++ < 400) {
+    brainTimes_(d).forEach(function (t) {
+      if (hoursUntil_(d, t) < cut) return;
+      out.push({ d: d, t: t, label: labelM_(t, c.mins), cls: 'Brain Test', clsZh: '脑测', left: Math.max(0, c.per - (used[d + '|' + t] || 0)) });
+    });
+    var q = d.split('-'); d = Utilities.formatDate(new Date(Date.UTC(+q[0], +q[1] - 1, +q[2] + 1, 4)), 'UTC', 'yyyy-MM-dd');
+  }
+  return { ok: true, kind: 'brain', slots: out, mins: c.mins, per: c.per, holidays: c.holidays, from: c.from, to: c.to };
+}
 function prizeBookingRow_(swRef) {
-  return rows_('Bookings').filter(function (b) { return active_(b) && String(b.Notes).indexOf('Prize ' + swRef) === 0; })[0];
+  return rows_('Bookings').filter(function (b) {
+    var n = String(b.Notes); return active_(b) && (n.indexOf('Prize ' + swRef) === 0 || n.indexOf('Brain ' + swRef) === 0);
+  })[0];
 }
 function prizeBookingOut_(swRef) {
   var b = prizeBookingRow_(swRef); if (!b) return null;
-  var d = dstr_(b.Date), t = tstr_(b.Time), cls = prizeClass_(d, t) || String(b.Notes).split(' · ')[1] || '';
-  return { ref: String(b.Ref), date: d, time: t, label: label_(t), cls: cls, clsZh: PRIZE_ZH[cls] || cls, kids: +b['No. of children'] || 0,
+  var d = dstr_(b.Date), t = tstr_(b.Time), brain = isBrain_(b), n = +b['No. of children'] || 0;
+  var cls = brain ? 'Brain Test' : prizeClass_(d, t) || String(b.Notes).split(' · ')[1] || '';
+  return { ref: String(b.Ref), kind: brain ? 'brain' : 'trial', date: d, time: t, label: brain ? labelM_(t, Math.max(1, n) * brainCfg_().mins) : label_(t),
+    cls: cls, clsZh: brain ? '脑测' : PRIZE_ZH[cls] || cls, kids: n,
     changes: +b['Date changes'] || 0, maxChanges: num_('MAX_CHANGES', 2), canChange: (+b['Date changes'] || 0) < num_('MAX_CHANGES', 2) && hoursUntil_(d, t) >= num_('LOCK_HOURS', 24) };
 }
 function prizeBook_(b) {
   var phone = normPhone_(b.phone), r = eventFind_(phone);
   if (!r || String(r.Ref) !== String(b.ref || '')) return { ok: false, error: 'notfound' };
-  if (!/trial/i.test(String(r.Prize))) return { ok: false, error: 'not_trial' };
+  var brain = /brain/i.test(String(r.Prize));
+  if (!brain && !/trial/i.test(String(r.Prize))) return { ok: false, error: 'not_trial' };
   if (String(r.Status) !== 'Won' && String(r.Status) !== 'Used') return { ok: false, error: 'status_' + spinOut_(r).status };
-  var d = dstr_(b.date), t = tstr_(b.time), cls = prizeClass_(d, t);
+  var d = dstr_(b.date), t = tstr_(b.time), cls = brain ? (brainTimes_(d).indexOf(t) >= 0 ? 'Brain Test' : '') : prizeClass_(d, t), tag = brain ? 'Brain ' : 'Prize ';
   if (!cls) return { ok: false, error: 'closed' };
   if (hoursUntil_(d, t) < num_('CUTOFF_HOURS', 12)) return { ok: false, error: 'toolate' };
   var kids = parentInfo_(phone).kids, n = Math.max(1, kids.length), old = prizeBookingRow_(String(r.Ref));
@@ -543,20 +605,24 @@ function prizeBook_(b) {
     if ((+old['Date changes'] || 0) >= num_('MAX_CHANGES', 2)) return { ok: false, error: 'limit' };
     if (hoursUntil_(info.date, info.time) < num_('LOCK_HOURS', 24)) return { ok: false, error: 'locked_change' };
   }
-  var used = kidsAt_(old ? old.Ref : '')[d + '|' + t] || 0;
-  if (used + n > prizeCfg_().max) return { ok: false, error: 'full', left: Math.max(0, prizeCfg_().max - used) };
+  if (brain) { var fit = brainFits_(d, t, n, old ? old.Ref : ''); if (fit) return { ok: false, error: fit }; }
+  else {
+    var used = kidsAt_(old ? old.Ref : '')[d + '|' + t] || 0;
+    if (used + n > prizeCfg_().max) return { ok: false, error: 'full', left: Math.max(0, prizeCfg_().max - used) };
+  }
   if (old) {
     moveBooking_(old, d, t, 'parent', true);
-    setCells_('Bookings', old._row, { Notes: 'Prize ' + r.Ref + ' · ' + cls });
+    setCells_('Bookings', old._row, { Notes: tag + r.Ref + ' · ' + cls });
   } else {
     var ref = newRef_(d);
     append_('Bookings', {
       Timestamp: now_(), Ref: ref, Status: 'Booked', Parent: String(r.Parent), Phone: phone, Email: parentInfo_(phone).email,
       'No. of children': n, Children: kidsText_(kids), Date: d, Time: t, 'Booked by': 'spin prize',
-      'Date changes': 0, Notes: 'Prize ' + r.Ref + ' · ' + cls, 'Last updated': now_()
+      'Date changes': 0, Notes: tag + r.Ref + ' · ' + cls, 'Last updated': now_()
     });
     log_('parent', 'prize_book', ref, r.Ref + ' ' + d + ' ' + t + ' ' + cls);
-    notify_('Trial Class (Spin & Win prize) ' + ref, ['Ref: ' + ref, 'Prize: ' + r.Ref, 'Date: ' + d + ' ' + label_(t), 'Class: ' + cls,
+    notify_((brain ? 'Brain Test' : 'Trial Class') + ' (Spin & Win prize) ' + ref, ['Ref: ' + ref, 'Prize: ' + r.Ref,
+      'Date: ' + d + ' ' + (brain ? labelM_(t, n * brainCfg_().mins) : label_(t)), 'Class: ' + cls,
       'Parent: ' + r.Parent, 'Phone: +' + phone, 'Children (' + n + '): ' + kidsText_(kids)]);
   }
   return { ok: true, booking: prizeBookingOut_(String(r.Ref)) };
@@ -659,7 +725,7 @@ function calBookings_(b) {
     var t = tstr_(r.Time);
     return {
       ref: r.Ref, status: r.Status, parent: String(r.Parent), phone: String(r.Phone), email: String(r.Email),
-      kids: String(r.Children), n: +r['No. of children'] || 0, date: dstr_(r.Date), time: t, label: label_(t),
+      kids: String(r.Children), n: +r['No. of children'] || 0, date: dstr_(r.Date), time: t, label: isBrain_(r) ? labelM_(t, (+r['No. of children'] || 1) * brainCfg_().mins) + ' 🧠' : label_(t),
       by: String(r['Booked by']), changes: +r['Date changes'] || 0, attendance: String(r.Attendance), notes: String(r.Notes),
       spin: spins[r.Ref] || null
     };
