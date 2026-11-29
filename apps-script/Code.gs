@@ -366,7 +366,7 @@ function regKids_(list) {
 function regsOf_(phone) {
   ensureTab_('Registrations');
   return rows_('Registrations').filter(function (r) { return String(r.Phone) === phone && r.Status !== 'Cancelled'; }).map(function (r) {
-    return { ref: String(r.Ref), at: String(r.Timestamp).slice(0, 10), payment: String(r.Payment), status: String(r.Status),
+    return { ref: String(r.Ref), at: r.Timestamp instanceof Date ? Utilities.formatDate(r.Timestamp, TZ, 'yyyy-MM-dd') : String(r.Timestamp).slice(0, 10), payment: String(r.Payment), status: String(r.Status),
       mode: String(r['Class type']), branch: String(r.Branch), pkg: String(r.Package), n: +r['No. of children'] || 0,
       amount: String(r['Amount (RM)']), classDate: String(r['Class date (staff)']) };
   });
