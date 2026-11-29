@@ -36,8 +36,19 @@ var DEFAULT_SETTINGS = [
   ['CUTOFF_HOURS', 12, 'Booking closes this many hours before the class starts'],
   ['NOTIFY_EMAIL', '', 'Email(s) for new booking / change notices, comma separated'],
   ['SPIN_ENABLED', 'yes', 'yes / no'],
-  ['AVAIL_SAVED', '', 'Filled automatically when teachers first save open dates']
+  ['AVAIL_SAVED', '', 'Filled automatically when teachers first save open dates'],
+  ['PRIZE_TRIAL_FROM', '2026-12-08', 'First date parents can book (Trial Class and Brain Test), yyyy-mm-dd'],
+  ['PRIZE_TRIAL_TO', '2027-01-31', 'Last date parents can book (Trial Class and Brain Test), yyyy-mm-dd'],
+  ['PRIZE_TRIAL_HOLIDAYS', '2026-12-11,2026-12-25,2027-01-01,2027-01-22', 'Closed days, yyyy-mm-dd, comma separated'],
+  ['PRIZE_TRIAL_MAX_KIDS', 10, 'Trial Class: most children per class (free prize + paid together)'],
+  ['BRAIN_PER_SLOT', 1, 'Brain Test: children per 30-minute slot (free prize + paid together)'],
+  ['PAID_TRIAL_PRICE', 39, 'Paid Trial Class price per child (RM)'],
+  ['PAID_BRAIN_PRICE', 388, 'Paid Brain Test Analysis price per child (RM)']
 ];
+function ensureSettings_() {   // add any new setting rows (with defaults) so teachers can see and change them
+  var have = {}; rows_('Settings').forEach(function (r) { have[r.Key] = 1; });
+  DEFAULT_SETTINGS.forEach(function (r) { if (!have[r[0]]) append_('Settings', { Key: r[0], Value: String(r[1]), Notes: r[2] }); });
+}
 
 // Demo prizes only – HQ must confirm the real list and weights (weight = relative chance).
 var DEMO_PRIZES = [
@@ -469,6 +480,7 @@ function prizeList_() {
   });
 }
 function publicPrizes_() {   // names only – weights stay on the server
+  try { ensureSettings_(); } catch (x) {}
   return { ok: true, enabled: setting_('SPIN_ENABLED', 'yes') === 'yes', prizes: prizeList_().map(function (p) { return { en: p.en, zh: p.zh, worth: p.worth }; }) };
 }
 function ts_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm:ss') : String(v || ''); }
@@ -569,7 +581,7 @@ function prizeSlots_() {
     }
     var q = d.split('-'); d = Utilities.formatDate(new Date(Date.UTC(+q[0], +q[1] - 1, +q[2] + 1, 4)), 'UTC', 'yyyy-MM-dd');
   }
-  return { ok: true, slots: out, max: c.max, holidays: c.holidays, from: c.from, to: c.to };
+  return { ok: true, price: num_('PAID_TRIAL_PRICE', 39), slots: out, max: c.max, holidays: c.holidays, from: c.from, to: c.to };
 }
 /* Brain Test Analysis prize: 30-minute slots, one child per slot (BRAIN_PER_SLOT); a parent with
    several children gets consecutive slots starting at the time they pick. */
@@ -577,7 +589,7 @@ var BRAIN_CFG_ = null;   // read once per request: each setting_ call reads the 
 function brainCfg_() {
   if (BRAIN_CFG_) return BRAIN_CFG_;
   return BRAIN_CFG_ = {
-    from: dstr_(setting_('BRAIN_FROM', '2026-12-08')), to: dstr_(setting_('BRAIN_TO', '2027-01-31')),
+    from: dstr_(setting_('BRAIN_FROM', setting_('PRIZE_TRIAL_FROM', '2026-12-08'))), to: dstr_(setting_('BRAIN_TO', setting_('PRIZE_TRIAL_TO', '2027-01-31'))),
     per: num_('BRAIN_PER_SLOT', 1), mins: num_('BRAIN_MIN', 30),
     days: setting_('BRAIN_DAYS', '2,3,4,5,6').split(/[,\s]+/).map(Number),
     sessions: setting_('BRAIN_SESSIONS', '09:00-12:30,13:30-17:00').split(/[,\s]+/).filter(String).map(function (x) { return x.split('-').map(tstr_); }),
@@ -627,7 +639,7 @@ function brainSlots_() {
     });
     var q = d.split('-'); d = Utilities.formatDate(new Date(Date.UTC(+q[0], +q[1] - 1, +q[2] + 1, 4)), 'UTC', 'yyyy-MM-dd');
   }
-  return { ok: true, kind: 'brain', slots: out, mins: c.mins, per: c.per, holidays: c.holidays, from: c.from, to: c.to };
+  return { ok: true, kind: 'brain', price: num_('PAID_BRAIN_PRICE', 388), slots: out, mins: c.mins, per: c.per, holidays: c.holidays, from: c.from, to: c.to };
 }
 function prizeBookingRow_(swRef) {
   return rows_('Bookings').filter(function (b) {
@@ -702,6 +714,7 @@ function eventRegister_(b) {   // step 1: details before going to the physical w
 function setPrize_(r, idx, by) {
   var p = prizeList_()[idx]; if (!p) return { ok: false, error: 'bad_prize' };
   var exp = p.days > 0 ? Utilities.formatDate(new Date(Date.now() + p.days * 86400000), TZ, 'yyyy-MM-dd') : '';
+  if (exp && /trial|brain/i.test(p.en) && exp < prizeCfg_().to) exp = prizeCfg_().to;   // valid until the last bookable date
   var code = String(r.Code || '') || 'P' + Math.random().toString(36).slice(2, 8).toUpperCase();
   setCells_('Spins', r._row, { Prize: p.en, Status: 'Won', Expires: exp, Code: code });
   log_(by, 'prize', String(r.Ref), p.en);
@@ -773,14 +786,16 @@ function setSetting_(k, v) {
 }
 function calBookings_(b) {
   var from = dstr_(b.from) || '0000', to = dstr_(b.to) || '9999', spins = {};
-  rows_('Spins').forEach(function (s) { spins[s.Ref] = spinOut_(s); });
+  rows_('Spins').forEach(function (s) { var o = spinOut_(s); o.ref = String(s.Ref); spins[s.Ref] = o; });
+  var pay = {}; try { rows_('Registrations').forEach(function (g) { pay[g.Ref] = String(g.Payment); }); } catch (x) {}
   var list = rows_('Bookings').filter(function (r) { var d = dstr_(r.Date); return d >= from && d <= to; }).map(function (r) {
     var t = tstr_(r.Time);
     return {
       ref: r.Ref, status: r.Status, parent: String(r.Parent), phone: String(r.Phone), email: String(r.Email),
       kids: String(r.Children), n: +r['No. of children'] || 0, date: dstr_(r.Date), time: t, label: isBrain_(r) ? labelM_(t, (+r['No. of children'] || 1) * brainCfg_().mins) + ' 🧠' : label_(t),
       by: String(r['Booked by']), changes: +r['Date changes'] || 0, attendance: String(r.Attendance), notes: String(r.Notes),
-      spin: spins[r.Ref] || null
+      spin: spins[r.Ref] || spins[(String(r.Notes).match(/^(?:Prize|Brain) (SW[\d-]+)/) || [])[1]] || null,
+      payment: pay[(String(r.Notes).match(/^(?:Paid|Brain) (TC[\d-]+)/) || [])[1]] || ''
     };
   });
   list.sort(function (a, c) { return (a.date + a.time) < (c.date + c.time) ? -1 : 1; });
@@ -818,7 +833,8 @@ function staffRedeem_(b) {
   log_('teacher', b.undo ? 'unredeem' : 'redeem', s.Ref, String(s.Prize));
   return { ok: true };
 }
-var EDITABLE = ['MAX_CHANGES', 'LOCK_HOURS', 'CUTOFF_HOURS', 'NOTIFY_EMAIL', 'SPIN_ENABLED'];
+var EDITABLE = ['MAX_CHANGES', 'LOCK_HOURS', 'CUTOFF_HOURS', 'NOTIFY_EMAIL', 'SPIN_ENABLED', 'PRIZE_TRIAL_FROM', 'PRIZE_TRIAL_TO', 'PRIZE_TRIAL_HOLIDAYS',
+  'PRIZE_TRIAL_MAX_KIDS', 'BRAIN_PER_SLOT', 'PAID_TRIAL_PRICE', 'PAID_BRAIN_PRICE'];
 function staffSettings_() {
   var o = {}; EDITABLE.forEach(function (k) { o[k] = setting_(k, ''); });
   return { ok: true, settings: o, prizes: prizeList_() };
@@ -830,6 +846,9 @@ function staffSettingsSave_(b) {
     var v = clean_(s[k], 300);
     if (/^(MAX_CHANGES|LOCK_HOURS|CUTOFF_HOURS)$/.test(k) && !(v !== '' && +v >= 0 && +v <= 720)) return;
     if (k === 'SPIN_ENABLED' && v !== 'yes' && v !== 'no') return;
+    if (/^(PRIZE_TRIAL_MAX_KIDS|BRAIN_PER_SLOT|PAID_TRIAL_PRICE|PAID_BRAIN_PRICE)$/.test(k) && !(v !== '' && +v >= 0 && +v <= 10000)) return;
+    if (/^PRIZE_TRIAL_(FROM|TO)$/.test(k) && !validDate_(v)) return;
+    if (k === 'PRIZE_TRIAL_HOLIDAYS') v = v.split(/[,\s]+/).map(dstr_).filter(validDate_).join(',');
     setSetting_(k, v);
   });
   log_('teacher', 'settings', '', JSON.stringify(s).slice(0, 300));

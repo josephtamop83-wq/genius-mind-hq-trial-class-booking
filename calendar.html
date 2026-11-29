@@ -79,6 +79,7 @@ function dayHtml() {
       '<div class="nm">' + esc(b.parent) + '</div><div class="ph"><a href="tel:+' + esc(b.phone) + '">📞 ' + esc(showPhone(b.phone)) + '</a> · <a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a></div>' +
       '<div class="kd">👧 ' + esc(b.kids) + '</div>' + (b.email ? '<div class="meta">' + esc(b.email) + '</div>' : '') +
       '<div class="meta">Booked by ' + esc(b.by) + ' · date changes 改期 ' + b.changes + (b.attendance ? ' · <b>' + esc(b.attendance) + '</b>' : '') + '</div>' + (b.notes ? '<div class="meta">📝 ' + esc(b.notes) + '</div>' : '');
+    if (b.payment) h += '<div class="meta">💳 Payment 付款: <b>' + esc({ 'Pending check': 'Pending check 待核对', Verified: 'Verified 已确认', Rejected: 'Rejected 未收到' }[b.payment] || b.payment) + '</b></div>';
     if (b.spin) h += '<div class="pz">🎡 ' + esc(b.spin.prize) + ' · ' + esc(b.spin.status) + (b.spin.code ? ' · ' + esc(b.spin.code) : '') + (b.spin.expires ? ' · until ' + esc(b.spin.expires) : '') + '</div>';
     if (S.canEdit) {
       h += '<div class="acts">';
@@ -87,8 +88,8 @@ function dayHtml() {
           '<button data-mark="noshow" data-ref="' + esc(b.ref) + '" class="' + (b.attendance === 'No show' ? 'off' : '') + '">✕ No show 缺席</button>' +
           (b.attendance ? '<button data-mark="" data-ref="' + esc(b.ref) + '">Clear 清除</button>' : '') +
           '<button data-move="' + esc(b.ref) + '">Change date 改期</button>' +
-          (b.spin && b.spin.status === 'Won' ? '<button data-redeem="' + esc(b.ref) + '">Prize given 已领奖</button>' : '') +
-          (b.spin && b.spin.status === 'Used' ? '<button data-unredeem="' + esc(b.ref) + '">Undo prize 撤回领奖</button>' : '') +
+          (b.spin && b.spin.status === 'Won' ? '<button data-redeem="' + esc(b.spin.ref || b.ref) + '">Prize given 已领奖</button>' : '') +
+          (b.spin && b.spin.status === 'Used' ? '<button data-unredeem="' + esc(b.spin.ref || b.ref) + '">Undo prize 撤回领奖</button>' : '') +
           '<button data-cancel="' + esc(b.ref) + '">Cancel booking 取消</button>';
       } else h += '<button data-uncancel="' + esc(b.ref) + '">Restore 恢复</button>';
       h += '</div>';

@@ -23,7 +23,14 @@ var F = [
   ['LOCK_HOURS', 'Parents cannot change the date within this many hours of the class 开课前几小时内家长不能改期', 'number'],
   ['CUTOFF_HOURS', 'Booking closes this many hours before the class 开课前几小时截止预约', 'number'],
   ['NOTIFY_EMAIL', 'Email for new bookings / changes 新预约和改期通知邮箱 (comma separated 可多个，用逗号分开)', 'text'],
-  ['SPIN_ENABLED', 'Spin & Win open 开放转盘', 'yesno']
+  ['SPIN_ENABLED', 'Spin & Win open 开放转盘', 'yesno'],
+  ['PRIZE_TRIAL_FROM', 'First bookable date (Trial Class & Brain Test) 第一天可预约日期 yyyy-mm-dd', 'text'],
+  ['PRIZE_TRIAL_TO', 'Last bookable date 最后可预约日期 yyyy-mm-dd', 'text'],
+  ['PRIZE_TRIAL_HOLIDAYS', 'Closed days / holidays 公假休息日 (yyyy-mm-dd, comma separated 用逗号分开)', 'text'],
+  ['PRIZE_TRIAL_MAX_KIDS', 'Trial Class: most children per class 每班最多孩子 (free + paid 免费加付费)', 'number'],
+  ['BRAIN_PER_SLOT', 'Brain Test: children per 30-min slot 每半小时测几位孩子', 'number'],
+  ['PAID_TRIAL_PRICE', 'Paid Trial Class price per child 付费试课价钱 (RM)', 'number'],
+  ['PAID_BRAIN_PRICE', 'Paid Brain Test price per child 付费脑测价钱 (RM)', 'number']
 ];
 function render() {
   if (!S.authed) { app.innerHTML = loginHtml(S.err); bindLogin(load); return; }

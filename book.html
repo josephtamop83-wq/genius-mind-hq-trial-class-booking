@@ -219,7 +219,7 @@ function dLabel(d) {
   return S.lang === 'zh' ? (+p[1]) + '月' + (+p[2]) + '日（' + T.zh.days[wd] + '）' : T.en.days[wd] + ', ' + (+p[2]) + ' ' + T.en.months[+p[1] - 1].slice(0, 3) + ' ' + p[0];
 }
 function clsName(o) { return S.lang === 'zh' ? o.clsZh : o.cls; }
-function loadSlots() { S.slots = null; apiGet('prize_slots' + (BRAIN ? '&kind=brain' : ''), function (j) { S.slots = j && j.ok ? j.slots : []; S.slotInfo = j && j.ok ? j : null; if (S.stage === 'date') render(); }); }
+function loadSlots() { S.slots = null; apiGet('prize_slots' + (BRAIN ? '&kind=brain' : ''), function (j) { S.slots = j && j.ok ? j.slots : []; S.slotInfo = j && j.ok ? j : null; if (j && j.ok && j.price > 0 && j.price !== PRICE) { PRICE = j.price; render(); } else if (S.stage === 'date') render(); }); }
 function selSlot() {
   if (!S.sel || !S.slots) return null; var q = S.sel.split('|'), x = S.slots.filter(function (y) { return y.d === q[0] && y.t === q[1]; })[0];
   if (!x || !BRAIN) return x || null;
@@ -397,6 +397,7 @@ document.addEventListener('change', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'phone') document.getElementById('go').click(); });
 render();
+loadSlots();
 </script>
 </body>
 </html>
