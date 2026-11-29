@@ -38,7 +38,7 @@ ok(call({ action: 'staff_book', pin: S, phone: '0135555555', parent: 'ZZ TEST F'
 ok(call({ action: 'staff_book', pin: S, phone: '0135555555', parent: 'ZZ TEST F', kids, date: d4, time: '14:00', force: true }).ok, 'teacher force');
 // spin
 const ref = L.bookings[0].ref;
-const pz = get('prizes'); ok(pz.prizes.length === 4 && !('w' in pz.prizes[0]), 'public prizes without weights');
+const pz = get('prizes'); ok(pz.prizes.length === 3 && !('w' in pz.prizes[0]), 'public prizes without weights');
 ok(call({ action: 'spin', phone: '0199999999', ref }).error === 'notfound', 'spin wrong phone');
 let sp = call({ action: 'spin', phone: '0123456789', ref });
 ok(sp.ok && sp.index >= 0 && sp.spin.prize, 'spin → ' + sp.spin.prize + ' ' + sp.spin.status + ' ' + sp.spin.expires);

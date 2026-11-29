@@ -12,6 +12,7 @@ Sheet.prototype = {
     return {
       setValues(v) { v.forEach((row, i) => { s.data[a - 1 + i] = s.data[a - 1 + i] || []; row.forEach((x, j) => s.data[a - 1 + i][b - 1 + j] = x); }); return this; },
       setFontWeight() { return this; },
+      clearContent() { for (let i = 0; i < c; i++) { const row = s.data[a - 1 + i]; if (row) for (let j = 0; j < d; j++) row[b - 1 + j] = ''; } return this; },
       setValue(v) { while (s.data.length < a) s.data.push([]); s.data[a - 1][b - 1] = v; return this; }
     };
   },

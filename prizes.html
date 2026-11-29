@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>HQ Spin &amp; Win records</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=3">
+<style>
+.bc{padding:12px 14px}
+.bc .top1{display:flex;justify-content:space-between;gap:8px}
+.bc .nm{font-weight:800;font-size:16px}
+.bc .ph a{color:var(--brand-d);font-weight:800;text-decoration:none}
+.meta{font-size:12px;color:var(--muted)}
+.pzl{font-weight:800;color:var(--plum);margin:6px 0 2px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.acts button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.acts button.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.acts button.cur{border-color:var(--brand);color:var(--brand)}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800}
+.tag.Registered{background:#e8f0fe;color:#1a57c4}.tag.Won{background:#fff4d6;color:#8a5a00}.tag.Used{background:#e3f4d7;color:#2e6b0e}.tag.Expired{background:#eceff1;color:#607d8b}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.stats span{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+<main id="app"></main>
+<script src="config.js?v=3"></script>
+<script src="common.js?v=3"></script>
+<script src="staff.js?v=3"></script>
+<script>
+var S = { authed: false, err: '', msg: '', q: '', list: [], total: 0, canEdit: false, prizes: [], busy: false };
+var app = document.getElementById('app');
+document.getElementById('hdr').innerHTML = staffHeader('Spin & Win records 奖品记录');
+var ST = { Registered: 'Registered 已登记（未转）', Won: 'Not collected 未领奖', Used: 'Collected 已领奖', Expired: 'Expired 已过期' };
+function load() {
+  S.authed = true; S.busy = true; render();
+  sapi({ action: 'staff_spins', q: S.q }, function (j) {
+    S.busy = false;
+    if (j && j.ok) { S.list = j.spins; S.total = j.total; S.canEdit = j.canEdit; S.err = ''; }
+    else { S.err = errText(j); if (j && /auth|locked|disabled/.test(j.error)) S.authed = false; }
+    render();
+  });
+}
+function render() {
+  if (!S.authed) { app.innerHTML = loginHtml(S.err); bindLogin(load); return; }
+  var c = {}; S.list.forEach(function (x) { var k = x.prize || '—'; c[k] = (c[k] || 0) + 1; });
+  var h = '<div class="head"><h2>Spin & Win 奖品记录</h2></div>' +
+    '<div class="card"><div style="display:flex;gap:8px"><input type="text" id="q" placeholder="Phone / name / code 电话、名字或编号" value="' + esc(S.q) + '"><button class="btn pri" id="find" style="flex:none;padding:10px 16px">Search 搜寻</button></div></div>' +
+    '<div class="stats"><span>Total 共 ' + S.total + '</span>' + Object.keys(c).map(function (k) { return '<span>' + esc(k) + ': ' + c[k] + '</span>'; }).join('') + '</div>';
+  if (S.msg) h += '<div class="note info">' + esc(S.msg) + '</div>';
+  if (S.err) h += '<div class="msg">' + esc(S.err) + '</div>';
+  if (S.busy) h += '<div class="card">Loading… 载入中</div>';
+  else if (!S.list.length) h += '<p class="hint">No records yet. 还没有记录。</p>';
+  S.list.forEach(function (x) {
+    h += '<div class="card bc"><div class="top1"><span class="meta">' + esc(x.at) + '</span><span class="meta">' + esc(x.ref) + '</span></div>' +
+      '<div class="nm">' + esc(x.parent) + '</div><div class="ph"><a href="tel:+' + esc(x.phone) + '">📞 ' + esc(showPhone(x.phone)) + '</a> · <a href="https://wa.me/' + esc(x.phone) + '" target="_blank" rel="noopener">WhatsApp</a></div>' +
+      '<div class="meta">👧 ' + esc(x.kids) + '</div>' +
+      '<div class="pzl">🎁 ' + (x.prize ? esc(x.prize) + ' / ' + esc(x.prizeZh) : '—') + '</div>' +
+      '<span class="tag ' + esc(x.status) + '">' + esc(ST[x.status] || x.status) + '</span>' + (x.code ? ' <span class="meta">Code ' + esc(x.code) + '</span>' : '') +
+      (x.expires ? ' <span class="meta">· until ' + esc(x.expires) + '</span>' : '') + (x.usedAt ? ' <span class="meta">· given ' + esc(x.usedAt) + '</span>' : '');
+    if (S.canEdit && x.ref.indexOf('SW') === 0) {
+      h += '<div class="acts">';
+      if (x.status !== 'Used') S.prizes.forEach(function (p, i) { h += '<button data-set="' + i + '" data-ref="' + esc(x.ref) + '" class="' + (p.en === x.prize ? 'cur' : '') + '">' + esc(p.en) + '</button>'; });
+      if (x.status === 'Won') h += '<button class="on" data-give="' + esc(x.ref) + '">✓ Prize given 已领奖</button>';
+      if (x.status === 'Used') h += '<button data-ungive="' + esc(x.ref) + '">Undo 撤回</button>';
+      h += '</div>';
+    }
+    h += '</div>';
+  });
+  app.innerHTML = h;
+}
+function after(j, msg) { if (j && j.ok) { S.msg = msg; load(); } else { S.err = errText(j); render(); } }
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('button'); if (!el || el.disabled || !S.authed) return;
+  if (el.id === 'find') { S.q = document.getElementById('q').value.trim(); S.msg = ''; load(); return; }
+  if (el.dataset.set !== undefined) { sapi({ action: 'staff_set_prize', ref: el.dataset.ref, prize: +el.dataset.set }, function (j) { after(j, el.dataset.ref + ' → ' + (S.prizes[+el.dataset.set] || {}).en); }); return; }
+  if (el.dataset.give) { sapi({ action: 'staff_redeem', ref: el.dataset.give }, function (j) { after(j, el.dataset.give + ' prize given 已领奖'); }); return; }
+  if (el.dataset.ungive) { sapi({ action: 'staff_redeem', ref: el.dataset.ungive, undo: true }, function (j) { after(j, el.dataset.ungive + ' undone 已撤回'); }); return; }
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'q') document.getElementById('find').click(); });
+apiGet('prizes', function (j) { if (j && j.ok) S.prizes = j.prizes; if (S.authed) render(); });
+if (PIN) load(); else render();
+</script>
+</body>
+</html>

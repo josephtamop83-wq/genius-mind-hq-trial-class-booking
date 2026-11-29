@@ -23,7 +23,7 @@ var TABS = {
   Kids: ['Phone', 'Parent', 'Child', 'Gender', 'Age', 'Last updated'],
   Availability: ['Date', 'Time', 'Parents per slot', 'Last updated'],
   Spins: ['Timestamp', 'Ref', 'Phone', 'Parent', 'Children', 'Prize', 'Status', 'Expires', 'Used at', 'Code'],
-  Prizes: ['Prize (EN)', 'Prize (中文)', 'Weight', 'Valid days', 'Active'],
+  Prizes: ['Prize (EN)', 'Prize (中文)', 'Weight', 'Valid days', 'Active', 'Worth'],
   Settings: ['Key', 'Value', 'Notes'],
   Log: ['Timestamp', 'Who', 'Action', 'Ref', 'Details'],
   Registrations: ['Timestamp', 'Ref', 'Payment', 'Status', 'Parent', 'Phone', 'Email', 'Class type', 'Branch', 'Language', 'Package',
@@ -85,19 +85,19 @@ function doPost(e) {
 
 function route_(b) {
   var a = b.action || 'book';
-  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_ };
+  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_, event_register: eventRegister_, event_pick: eventPick_ };
   if (parent[a]) return withLock_(function () { return parent[a](b); });
   var staff = {
     staff_check: function () { return { ok: true }; },
     staff_avail: staffAvail_, staff_avail_save: staffAvailSave_,
     cal_bookings: calBookings_, cal_mark: calMark_,
     staff_book: staffBook_, staff_reschedule: staffReschedule_, staff_cancel: staffCancel_,
-    staff_redeem: staffRedeem_, staff_settings: staffSettings_, staff_settings_save: staffSettingsSave_
+    staff_spins: staffSpins_, staff_set_prize: staffSetPrize_, staff_redeem: staffRedeem_, staff_settings: staffSettings_, staff_settings_save: staffSettingsSave_
   };
   if (!staff[a]) return { ok: false, error: 'unknown' };
   var who = auth_(b.pin);
   if (!who.ok) return who;
-  var viewOk = { staff_check: 1, cal_bookings: 1 };
+  var viewOk = { staff_check: 1, cal_bookings: 1, staff_spins: 1 };
   if (who.role !== 'staff' && !viewOk[a]) return { ok: false, error: 'auth' };
   b._role = who.role;
   return withLock_(function () { return staff[a](b); });
@@ -412,12 +412,13 @@ function apply_(b) {
 /* ------------------------------------------------------------ spin & win */
 
 function prizeList_() {
+  upgradePrizes_();
   return rows_('Prizes').filter(function (r) { return String(r.Active).toLowerCase() !== 'no' && String(r['Prize (EN)']); }).map(function (r) {
-    return { en: String(r['Prize (EN)']), zh: String(r['Prize (中文)'] || r['Prize (EN)']), w: Math.max(0, +r.Weight || 0), days: +r['Valid days'] || 0 };
+    return { en: String(r['Prize (EN)']), zh: String(r['Prize (中文)'] || r['Prize (EN)']), w: Math.max(0, +r.Weight || 0), days: +r['Valid days'] || 0, worth: String(r.Worth || '') };
   });
 }
 function publicPrizes_() {   // names only – weights stay on the server
-  return { ok: true, enabled: setting_('SPIN_ENABLED', 'yes') === 'yes', prizes: prizeList_().map(function (p) { return { en: p.en, zh: p.zh }; }) };
+  return { ok: true, enabled: setting_('SPIN_ENABLED', 'yes') === 'yes', prizes: prizeList_().map(function (p) { return { en: p.en, zh: p.zh, worth: p.worth }; }) };
 }
 function spinOut_(s) {
   var st = String(s.Status), exp = dstr_(s.Expires);
@@ -444,6 +445,87 @@ function spin_(b) {
   append_('Spins', row);
   log_('parent', 'spin', bk.Ref, p.en);
   return { ok: true, index: i, spin: spinOut_(row) };
+}
+
+/* -------------------------------------------- event Spin & Win (QR at booking.geniusmind.com.my) */
+// Physical wheel at the event. Parent registers (name, phone, children) → spins the real wheel →
+// taps the prize it landed on (once). Teachers can correct it and mark it given. One row per phone in Spins (Ref SW…).
+
+var EVENT_PRIZES = [   // Joseph's wheel: 3 Brain Test, 3 Trial Class, 2 Mystery Gift
+  ['Brain Test Analysis', '脑测分析', '3', '60', 'yes', 'RM388'],
+  ['90-Minute Trial Class', '90 分钟试课', '3', '60', 'yes', 'RM150'],
+  ['Mystery Gift', '神秘礼物', '2', '0', 'yes', '']
+];
+var upgradedPrizes_ = false;
+function upgradePrizes_() {   // replaces only the original demo prizes; never touches prizes a teacher has edited
+  if (upgradedPrizes_) return; upgradedPrizes_ = true;
+  var sh = sh_('Prizes'); if (!sh) return;
+  var v = sh.getDataRange().getValues(), head = v[0].map(String);
+  if (head.indexOf('Worth') < 0) sh.getRange(1, head.length + 1).setValue('Worth');
+  var names = v.slice(1).map(function (r) { return String(r[0]); }).join('|');
+  if (names !== 'Free Gift|RM50 Voucher|Stationery Set|Thank You') return;
+  if (v.length > 1) sh.getRange(2, 1, v.length - 1, Math.max(head.length, 6)).clearContent();
+  sh.getRange(2, 1, EVENT_PRIZES.length, 6).setValues(EVENT_PRIZES);
+  log_('system', 'prizes', '', 'demo prizes replaced with event prizes');
+}
+function eventRef_() {
+  var pre = 'SW' + today_().replace(/-/g, '').slice(2) + '-', n = 0;
+  rows_('Spins').forEach(function (r) { var x = String(r.Ref); if (x.indexOf(pre) === 0) n = Math.max(n, +x.slice(pre.length) || 0); });
+  return pre + ('00' + (n + 1)).slice(-3);
+}
+function eventFind_(phone) { return rows_('Spins').filter(function (r) { return String(r.Phone) === phone && String(r.Ref).indexOf('SW') === 0; })[0]; }
+function eventOut_(r) { return { ref: String(r.Ref), parent: mask_(r.Parent), spin: spinOut_(r), index: r.Prize ? indexOf_(String(r.Prize)) : -1 }; }
+function eventRegister_(b) {   // step 1: details before going to the physical wheel (one per phone number)
+  if (setting_('SPIN_ENABLED', 'yes') !== 'yes') return { ok: false, error: 'spin_off' };
+  var phone = normPhone_(b.phone), parent = clean_(b.parent, 80), kids = cleanKids_(b.kids);
+  if (!phone) return { ok: false, error: 'phone' };
+  var done = eventFind_(phone);
+  if (done) { var o = eventOut_(done); o.ok = true; o.already = true; return o; }
+  if (b.check) return { ok: true, found: false };
+  if (!parent) return { ok: false, error: 'parent' };
+  if (!kids) return { ok: false, error: 'kids' };
+  if (!b.consent) return { ok: false, error: 'consent' };
+  saveParent_(phone, parent, parentInfo_(phone).email, kids);
+  var row = { Timestamp: now_(), Ref: eventRef_(), Phone: phone, Parent: parent, Children: kidsText_(kids), Prize: '', Status: 'Registered', Expires: '', Code: '' };
+  append_('Spins', row);
+  log_('parent', 'event_register', row.Ref, kids.length + ' child(ren)');
+  var out = eventOut_(row); out.ok = true; return out;
+}
+function setPrize_(r, idx, by) {
+  var p = prizeList_()[idx]; if (!p) return { ok: false, error: 'bad_prize' };
+  var exp = p.days > 0 ? Utilities.formatDate(new Date(Date.now() + p.days * 86400000), TZ, 'yyyy-MM-dd') : '';
+  var code = String(r.Code || '') || 'P' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  setCells_('Spins', r._row, { Prize: p.en, Status: 'Won', Expires: exp, Code: code });
+  log_(by, 'prize', String(r.Ref), p.en);
+  if (by === 'parent') notify_('Spin & Win ' + r.Ref + ': ' + p.en, ['Ref: ' + r.Ref, 'Prize: ' + p.en, 'Code: ' + code, 'Parent: ' + r.Parent, 'Phone: +' + r.Phone, 'Children: ' + r.Children]);
+  var row = eventFind_(String(r.Phone)) || r;
+  var o = eventOut_(row); o.ok = true; return o;
+}
+function eventPick_(b) {   // step 2: parent taps the prize the wheel landed on – only once
+  var phone = normPhone_(b.phone), r = eventFind_(phone);
+  if (!r || String(r.Ref) !== String(b.ref || '')) return { ok: false, error: 'notfound' };
+  if (r.Prize) { var o = eventOut_(r); o.ok = true; o.already = true; return o; }
+  return setPrize_(r, Math.round(+b.prize), 'parent');
+}
+function staffSetPrize_(b) {   // teacher records or corrects the prize
+  var r = rows_('Spins').filter(function (x) { return String(x.Ref) === String(b.ref || ''); })[0];
+  if (!r) return { ok: false, error: 'notfound' };
+  if (String(r.Status) === 'Used') return { ok: false, error: 'status_Used' };
+  return setPrize_(r, Math.round(+b.prize), 'teacher');
+}
+function staffSpins_(b) {
+  var q = String(b.q || '').toLowerCase().replace(/[\s-]/g, ''), qd = q.replace(/\D/g, '');
+  if (qd.charAt(0) === '0') qd = '6' + qd;
+  var list = rows_('Spins').map(function (r) {
+    var o = spinOut_(r);
+    return { ref: String(r.Ref), at: String(r.Timestamp), parent: String(r.Parent), phone: String(r.Phone), kids: String(r.Children),
+      prize: o.prize, prizeZh: o.prizeZh, status: o.status, expires: o.expires, code: o.code, usedAt: String(r['Used at']) };
+  }).filter(function (x) {
+    if (!q) return true;
+    return (qd.length >= 4 && x.phone.indexOf(qd) >= 0) || (x.parent + x.kids + x.code + x.ref).toLowerCase().replace(/\s/g, '').indexOf(q) >= 0;
+  });
+  list.reverse();
+  return { ok: true, canEdit: b._role === 'staff', spins: list.slice(0, 300), total: list.length };
 }
 function indexOf_(name) { var l = prizeList_(); for (var i = 0; i < l.length; i++) if (l[i].en === name) return i; return -1; }
 
