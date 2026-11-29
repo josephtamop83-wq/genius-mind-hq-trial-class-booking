@@ -3,6 +3,13 @@
 独立于 Puchong Jaya 的一套：自己的 Google Sheet、自己的 Apps Script、自己的 GitHub 仓库。
 家长资料只存在 Google Sheet；老师密码只放在 Apps Script 的“脚本属性”。这个仓库里没有任何个人资料或密码。
 
+## 2026-11 新流程：不选日期，银行转账 + 上传收据
+- 家长：手机号 → 家长 / 孩子资料（孩子人数）、网上或实体、分行（全马 32 间）、语言、配套 → 看到银行户口和总额（每位孩子 RM39，原价 RM100；helloHack RM100）→ 上传 banking slip → 完成。
+- 分行、配套、银行户口写在 `trial.js`，要加 / 删分行就改那里。
+- 资料进 Sheet 的 `Registrations` 标签（自动建立），收据存进 Google Drive 文件夹 “GMA HQ Trial Class – Bank Slips”，Sheet 里有链接。
+- 老师：核对收据后把 Payment 改成 `Verified`（或 `Rejected`），在 `Class date (staff)` 填上课日期，家长用手机号查询就看得到。
+- 后台 action：`apply`（新报名）；`lookup` 也会返回 `regs`。
+
 ## 文件
 - 根目录：放上 GitHub Pages 的网页
   - `index.html` 家长预约（手机号 → 资料 → 日期时段 → 确认；可改期；中英文）

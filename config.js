@@ -5,10 +5,10 @@ var CFG = {
   NAME_ZH: 'Genius Mind Academy 总部',
   ADDRESS: '',                       // TODO: HQ address
   MAPS_URL: '',                      // TODO: Google Maps link
-  PHONE: '',                         // TODO: e.g. 60312345678
-  WHATSAPP: '',                      // TODO: e.g. 60123456789
+  PHONE: '60167372796',
+  WHATSAPP: '60167372796',
   WEBSITE: 'https://geniusmind.com.my',
-  FEE_TEXT_EN: 'Free trial class',   // TODO: confirm fee
-  FEE_TEXT_ZH: '免费试课',
+  FEE_TEXT_EN: 'RM39 per child (was RM100)',
+  FEE_TEXT_ZH: '每位孩子 RM39（原价 RM100）',
   LOGO: 'logo.png'
 };

@@ -25,7 +25,9 @@ var TABS = {
   Spins: ['Timestamp', 'Ref', 'Phone', 'Parent', 'Children', 'Prize', 'Status', 'Expires', 'Used at', 'Code'],
   Prizes: ['Prize (EN)', 'Prize (中文)', 'Weight', 'Valid days', 'Active'],
   Settings: ['Key', 'Value', 'Notes'],
-  Log: ['Timestamp', 'Who', 'Action', 'Ref', 'Details']
+  Log: ['Timestamp', 'Who', 'Action', 'Ref', 'Details'],
+  Registrations: ['Timestamp', 'Ref', 'Payment', 'Status', 'Parent', 'Phone', 'Email', 'Class type', 'Branch', 'Language', 'Package',
+    'No. of children', 'Children', 'Amount (RM)', 'Bank slip', 'Class date (staff)', 'Notes', 'Last updated']
 };
 
 var DEFAULT_SETTINGS = [
@@ -83,7 +85,7 @@ function doPost(e) {
 
 function route_(b) {
   var a = b.action || 'book';
-  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_ };
+  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_ };
   if (parent[a]) return withLock_(function () { return parent[a](b); });
   var staff = {
     staff_check: function () { return { ok: true }; },
@@ -244,7 +246,7 @@ function lookup_(b) {
   if (!phone) return { ok: false, error: 'phone' };
   var info = parentInfo_(phone);
   // Anyone can type a phone number, so only a masked name is returned (PDPA) – no children's details.
-  return { ok: true, found: !!info.parent, parent: mask_(info.parent), kidsComplete: !!cleanKids_(info.kids), bookings: bookingsOf_(phone), spinEnabled: setting_('SPIN_ENABLED', 'yes') === 'yes' };
+  return { ok: true, found: !!info.parent, parent: mask_(info.parent), kidsComplete: !!cleanKids_(info.kids), bookings: bookingsOf_(phone), regs: regsOf_(phone), spinEnabled: setting_('SPIN_ENABLED', 'yes') === 'yes' };
 }
 function mask_(name) {
   return String(name || '').split(/\s+/).filter(String).map(function (w) { return w.charAt(0) + (w.length > 1 ? '***' : ''); }).join(' ');
@@ -317,6 +319,94 @@ function reschedule_(b) {
   if (err) return { ok: false, error: err };
   moveBooking_(bk, d, t, 'parent', true);
   return { ok: true, ref: bk.Ref, date: d, time: t, label: label_(t), bookings: bookingsOf_(phone) };
+}
+
+
+/* -------------------------------------------- trial class registration + bank slip */
+// No date picking: parent fills details, pays by bank transfer, uploads the slip.
+// Staff check the slip in the Registrations tab, set Payment to Verified, then arrange the class date.
+
+var PACKAGES = {
+  brain90: { en: '90 min Brain Activation', price: 39 },
+  speedhack: { en: 'speedHACK Trial Class', price: 39 },
+  hellohack: { en: 'helloHack Trial Class', price: 100 },
+  memokid: { en: 'memoKID Trial Class', price: 39 }
+};
+var REG_MAX_KIDS = 5;
+var SLIP_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf' };
+var SLIP_MAX_BYTES = 8 * 1024 * 1024;
+
+function ensureTab_(n) {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(n);
+  if (!sh) {
+    sh = ss.insertSheet(n);
+    sh.getRange(1, 1, 1, TABS[n].length).setValues([TABS[n]]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:Z').setNumberFormat('@');
+  }
+  return sh;
+}
+function slipFolder_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('SLIP_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (x) {} }
+  var f = DriveApp.createFolder('GMA HQ Trial Class – Bank Slips');
+  props.setProperty('SLIP_FOLDER_ID', f.getId());
+  return f;
+}
+function regRef_() {
+  var pre = 'TC' + today_().replace(/-/g, '').slice(2) + '-', n = 0;
+  rows_('Registrations').forEach(function (r) { var x = String(r.Ref); if (x.indexOf(pre) === 0) n = Math.max(n, +x.slice(pre.length) || 0); });
+  return pre + ('00' + (n + 1)).slice(-3);
+}
+function regKids_(list) {
+  var kids = (list || []).slice(0, REG_MAX_KIDS).map(function (c) { return { name: clean_(c.name, 60), age: Math.round(+c.age) || 0 }; });
+  if (!kids.length || kids.some(function (c) { return !c.name || c.age < 2 || c.age > 17; })) return null;
+  return kids;
+}
+function regsOf_(phone) {
+  ensureTab_('Registrations');
+  return rows_('Registrations').filter(function (r) { return String(r.Phone) === phone && r.Status !== 'Cancelled'; }).map(function (r) {
+    return { ref: String(r.Ref), at: String(r.Timestamp).slice(0, 10), payment: String(r.Payment), status: String(r.Status),
+      mode: String(r['Class type']), branch: String(r.Branch), pkg: String(r.Package), n: +r['No. of children'] || 0,
+      amount: String(r['Amount (RM)']), classDate: String(r['Class date (staff)']) };
+  });
+}
+function apply_(b) {
+  var phone = normPhone_(b.phone), parent = clean_(b.parent, 80), email = clean_(b.email, 100), kids = regKids_(b.kids);
+  var mode = b.mode === 'online' ? 'Online (Master Zoom)' : b.mode === 'physical' ? 'Physical (Memoschool)' : '';
+  var branch = b.mode === 'physical' ? clean_(b.branch, 80) : 'Online – HQ';
+  var lang = b.lang === 'English' || b.lang === 'Chinese' ? b.lang : '';
+  var pkg = PACKAGES[b.pkg];
+  if (!phone) return { ok: false, error: 'phone' };
+  if (!parent) return { ok: false, error: 'parent' };
+  if (!kids) return { ok: false, error: 'kids' };
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'email' };
+  if (!mode || !branch || !lang || !pkg) return { ok: false, error: 'fields' };
+  var slip = b.slip || {}, ext = SLIP_TYPES[String(slip.type || '').toLowerCase()];
+  if (!ext || !slip.data) return { ok: false, error: 'slip' };
+  var bytes;
+  try { bytes = Utilities.base64Decode(String(slip.data)); } catch (x) { return { ok: false, error: 'slip' }; }
+  if (!bytes.length || bytes.length > SLIP_MAX_BYTES) return { ok: false, error: 'slip_size' };
+  ensureTab_('Registrations');
+  var ref = regRef_(), amount = pkg.price * kids.length;
+  var file = slipFolder_().createFile(Utilities.newBlob(bytes, slip.type, ref + ' ' + parent.replace(/[\\/:*?"<>|]/g, '') + ' slip.' + ext));
+  var kidsTxt = kids.map(function (c) { return c.name + ' (' + c.age + ')'; }).join('; ');
+  append_('Registrations', {
+    Timestamp: now_(), Ref: ref, Payment: 'Pending check', Status: 'New', Parent: parent, Phone: phone, Email: email,
+    'Class type': mode, Branch: branch, Language: lang, Package: pkg.en, 'No. of children': kids.length, Children: kidsTxt,
+    'Amount (RM)': amount, 'Bank slip': file.getUrl(), Notes: clean_(b.notes, 300), 'Last updated': now_()
+  });
+  var p = rows_('Parents').filter(function (r) { return String(r.Phone) === phone; })[0];
+  if (p) setCells_('Parents', p._row, { Parent: parent, Email: email, 'Last updated': now_() });
+  else append_('Parents', { Phone: phone, Parent: parent, Email: email, Created: now_(), 'Last updated': now_() });
+  log_('parent', 'apply', ref, pkg.en + ' x' + kids.length + ' / ' + branch);
+  notify_('New Trial Class registration ' + ref + ' (RM' + amount + ')', [
+    'Ref: ' + ref, 'Parent: ' + parent, 'Phone: +' + phone, email ? 'Email: ' + email : '',
+    'Class type: ' + mode, 'Branch: ' + branch, 'Language: ' + lang, 'Package: ' + pkg.en,
+    'Children (' + kids.length + '): ' + kidsTxt, 'Amount: RM' + amount, 'Bank slip: ' + file.getUrl(),
+    '', 'Please check the slip, set Payment to "Verified" in the Registrations tab and contact the parent to arrange the class date.'
+  ].filter(function (x) { return x !== null; }));
+  return { ok: true, ref: ref, amount: amount, regs: regsOf_(phone) };
 }
 
 /* ------------------------------------------------------------ spin & win */

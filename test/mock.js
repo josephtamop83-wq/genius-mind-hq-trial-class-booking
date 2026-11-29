@@ -20,15 +20,19 @@ Sheet.prototype = {
   deleteRow(i) { this.data.splice(i - 1, 1); }
 };
 const ss = { getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = new Sheet(n)), getSheets: () => Object.values(sheets), deleteSheet() {} };
+const files = [];
 const props = { STAFF_PIN: 'test-staff', VIEW_PIN: 'test-view' }, cache = {}, mails = [];
 const ctx = {
   SpreadsheetApp: { getActive: () => ss },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => cache[k] = v }) },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => props[k] = v }) },
   MailApp: { sendEmail: (to, s, b) => mails.push({ to, s, b }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ setMimeType() { return this; }, t }) },
-  Utilities: { formatDate(d, tz, f) {
+  DriveApp: { createFolder: n => ({ getId: () => 'FOLDER1', createFile: b => { files.push(b); return { getUrl: () => 'https://drive.google.com/file/d/F' + files.length }; } }),
+    getFolderById: id => ctx.DriveApp.createFolder('x') },
+  Utilities: { base64Decode: s => Buffer.from(s, 'base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }),
+    formatDate(d, tz, f) {
     const x = new Date(d.getTime() + 8 * 3600000), p = n => String(n).padStart(2, '0');
     return f.replace('yyyy', x.getUTCFullYear()).replace('MM', p(x.getUTCMonth() + 1)).replace('dd', p(x.getUTCDate())).replace('HH', p(x.getUTCHours())).replace('mm', p(x.getUTCMinutes())).replace('ss', p(x.getUTCSeconds()));
   } },
@@ -37,7 +41,7 @@ const ctx = {
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'apps-script/Code.gs'), 'utf8'), ctx);
 ctx.setup();
-module.exports = { ctx, sheets, mails, cache, props };
+module.exports = { ctx, sheets, mails, cache, props, files };
 if (require.main === module) {
   const port = +process.argv[2] || 8765;
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
@@ -49,9 +53,9 @@ if (require.main === module) {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(r.t);
       }); return;
     }
-    if (u.pathname === '/__dump') { res.end(JSON.stringify({ sheets: Object.fromEntries(Object.entries(sheets).map(([k, v]) => [k, v.data])), mails })); return; }
+    if (u.pathname === '/__dump') { res.end(JSON.stringify({ sheets: Object.fromEntries(Object.entries(sheets).map(([k, v]) => [k, v.data])), mails, files: files.map(f => [f.name, f.type, f.bytes.length]) })); return; }
     let f = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname);
-    if (u.pathname === '/config.js') { res.end(fs.readFileSync(f, 'utf8').replace("API_URL: ''", "API_URL: '/exec'").replace("WHATSAPP: ''", "WHATSAPP: '60123456789'")); return; }
+    if (u.pathname === '/config.js') { res.end(fs.readFileSync(f, 'utf8').replace(/API_URL: '[^']*'/, "API_URL: '/exec'").replace("WHATSAPP: ''", "WHATSAPP: '60123456789'")); return; }
     fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); res.end(d); });
   }).listen(port, () => console.log('mock on ' + port));
 }
