@@ -1,0 +1,22 @@
+const { ctx, sheets } = require('./mock');
+const call = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).t);
+const get = a => JSON.parse(ctx.doGet({ parameter: { action: a } }).t);
+let f = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) f++; };
+get('prizes');
+const slip = { name: 's.jpg', type: 'image/jpeg', data: Buffer.from('fakejpeg').toString('base64') };
+const kids = n => Array.from({ length: n }, (_, i) => ({ name: 'ZZ TEST Kid ' + i, age: 7 }));
+const base = { action: 'paid_book', parent: 'ZZ TEST Paid', slip };
+ok(call(Object.assign({}, base, { phone: '0141000001', kids: kids(2), date: '2026-12-25', time: '14:30' })).error === 'closed', 'holiday closed');
+ok(call(Object.assign({}, base, { phone: '0141000001', kids: kids(2), date: '2026-12-12', time: '09:00', slip: null })).error === 'slip', 'needs slip');
+let r = call(Object.assign({}, base, { phone: '0141000001', kids: kids(5), date: '2026-12-12', time: '09:00' }));
+ok(r.ok && r.amount === 195 && r.cls === 'Chinese Class' && r.booking, 'paid 5 kids RM195 ' + r.ref + ' ' + r.booking);
+ok(get('prize_slots').slots.find(s => s.d === '2026-12-12' && s.t === '09:00').left === 5, 'shared seats: 5 left for prize winners');
+// prize winner with 3 kids fills to 8, then paid 3 → full
+const w = call({ action: 'event_register', phone: '0141000002', parent: 'ZZ TEST W', consent: true, kids: [1, 2, 3].map(i => ({ name: 'ZZ W' + i, gender: 'M', age: 6 })) });
+call({ action: 'event_pick', phone: '0141000002', ref: w.ref, prize: 1 });
+ok(call({ action: 'prize_book', phone: '0141000002', ref: w.ref, date: '2026-12-12', time: '09:00' }).ok, 'prize winner 3 kids (8/10)');
+let x = call(Object.assign({}, base, { phone: '0141000003', kids: kids(3), date: '2026-12-12', time: '09:00' }));
+ok(x.error === 'full' && x.left === 2, 'paid 3 kids refused, 2 left');
+const reg = sheets.Registrations.data, h = reg[0];
+ok(reg.length === 2 && reg[1][h.indexOf('Class date (staff)')].includes('2026-12-12'), 'Registrations row with class date');
+console.log(f ? f + ' FAILED' : 'ALL PASSED');
