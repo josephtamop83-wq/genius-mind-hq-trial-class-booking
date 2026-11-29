@@ -95,7 +95,7 @@ function render() {
   [].forEach.call(document.querySelectorAll('.lang button'), function (b) { b.classList.toggle('on', b.dataset.lang === S.lang); });
   var bar = { show: false, back: '', next: '' }, h = '';
   if (S.stage === 'phone') {
-    h = '<div class="hero"><h1>' + t('hero') + '</h1><p>' + t('hero_p') + '</p><span class="pill">⏱ ' + t('pill_len') + '</span><span class="pill">' + esc(feeText()) + '</span></div>' + steps(0) +
+    h = '<div class="hero"><h1>' + t('hero') + '</h1><p>' + t('hero_p') + '</p><span class="pill">⏱ ' + t('pill_len') + '</span></div>' + steps(0) +
       '<div class="card"><h3>' + t('h_phone') + '</h3><p class="small">' + t('p_phone') + '</p><label class="f">' + t('phone') + '</label><input type="tel" id="phone" inputmode="tel" autocomplete="tel" placeholder="' + t('phone_ph') + '" value="' + esc(S.phone) + '">' +
       (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') + '<button class="btn pri" id="go" style="width:100%;margin-top:12px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? t('checking') : t('next')) + '</button></div>' + infoBox();
   } else if (S.stage === 'mine') {
