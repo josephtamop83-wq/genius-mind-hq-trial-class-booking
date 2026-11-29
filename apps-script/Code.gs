@@ -186,7 +186,9 @@ function normPhone_(p) {
 function clean_(s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n || 100); }
 function setting_(k, def) {
   var r = rows_('Settings').filter(function (x) { return x.Key === k; })[0];
-  return r && String(r.Value) !== '' ? String(r.Value) : def;
+  var v = r ? r.Value : '';
+  if (v instanceof Date) v = Utilities.formatDate(v, TZ, 'yyyy-MM-dd');   // Sheets turns typed dates into Date cells
+  return String(v) !== '' ? String(v) : def;
 }
 function num_(k, def) { var v = parseFloat(setting_(k, '')); return isNaN(v) ? def : v; }
 function log_(who, action, ref, details) { try { append_('Log', { Timestamp: now_(), Who: who, Action: action, Ref: ref, Details: details }); } catch (x) {} }
