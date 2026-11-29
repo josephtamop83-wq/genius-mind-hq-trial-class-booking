@@ -3,7 +3,7 @@ var TRIAL = {
   ORIGINAL_PRICE: 100,
   MAX_KIDS: 5,
   BANK: { name: 'EVO EDUCATIONS SDN BHD', bank: 'UOB', account: '260-305-6010' },
-  CONTACT: '016-737 2796',
+  CONTACT: '010-708 2796',
   MODES: [
     { id: 'online', en: 'Master Zoom (Online Trial Class)', zh: 'Master Zoom（网上试课）' },
     { id: 'physical', en: 'Memoschool (Physical Trial Class)', zh: 'Memoschool（实体试课，到分行上课）' }
