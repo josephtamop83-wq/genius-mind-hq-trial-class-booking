@@ -483,8 +483,10 @@ var PRIZE_WEEK = {   // weekday (0 = Sun) → [start time, class]
   6: [['09:00', 'Chinese Class'], ['11:00', 'Bilingual Class'], ['13:30', 'Bilingual Class'], ['15:30', 'Chinese Class']]
 };
 var PRIZE_ZH = { 'English Class': '英文班', 'Chinese Class': '中文班', 'Bilingual Class': '双语班' };
+var PRIZE_CFG_ = null;
 function prizeCfg_() {
-  return {
+  if (PRIZE_CFG_) return PRIZE_CFG_;
+  return PRIZE_CFG_ = {
     from: dstr_(setting_('PRIZE_TRIAL_FROM', '2026-12-08')), to: dstr_(setting_('PRIZE_TRIAL_TO', '2027-01-31')),
     max: num_('PRIZE_TRIAL_MAX_KIDS', 10),
     holidays: setting_('PRIZE_TRIAL_HOLIDAYS', '2026-12-11,2026-12-25,2027-01-01,2027-01-22').split(/[,\s]+/).map(dstr_).filter(validDate_)
@@ -522,8 +524,10 @@ function prizeSlots_() {
 }
 /* Brain Test Analysis prize: 30-minute slots, one child per slot (BRAIN_PER_SLOT); a parent with
    several children gets consecutive slots starting at the time they pick. */
+var BRAIN_CFG_ = null;   // read once per request: each setting_ call reads the Settings tab
 function brainCfg_() {
-  return {
+  if (BRAIN_CFG_) return BRAIN_CFG_;
+  return BRAIN_CFG_ = {
     from: dstr_(setting_('BRAIN_FROM', '2026-12-08')), to: dstr_(setting_('BRAIN_TO', '2027-01-31')),
     per: num_('BRAIN_PER_SLOT', 1), mins: num_('BRAIN_MIN', 30),
     days: setting_('BRAIN_DAYS', '2,3,4,5,6').split(/[,\s]+/).map(Number),
