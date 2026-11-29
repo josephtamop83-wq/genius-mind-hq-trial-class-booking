@@ -553,3 +553,6 @@ function notify_(subject, lines) {
   if (!to) return;
   try { MailApp.sendEmail(to, '[Genius Mind HQ] ' + subject, lines.join('\n')); } catch (x) { log_('system', 'mail_fail', '', String(x)); }
 }
+
+// Run once from the editor to give the script Google Drive access (bank slips folder).
+function authorizeDrive() { console.log(slipFolder_().getUrl()); }
