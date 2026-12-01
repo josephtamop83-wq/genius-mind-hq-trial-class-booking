@@ -22,12 +22,24 @@ const days = p.spin.expires ? Math.round((new Date(p.spin.expires) - new Date(ne
 ok(p.spin.prize === 'Mystery Gift' ? p.spin.expires === '' : days >= 59 && days <= 60, 'valid 60 days: ' + p.spin.expires);
 let p2 = call({ action: 'event_spin', phone: '0123456789', ref: r.ref });
 ok(p2.already && p2.spin.prize === p.spin.prize && p2.spin.code === p.spin.code, 'only one spin per parent');
-// fairness: 8000 spins, each slice close to 1/8
-const cnt = Array(8).fill(0); for (let i = 0; i < 8000; i++) cnt[ctx.fairSlice_()]++;
-ok(cnt.every(c => c > 850 && c < 1150), 'fair slices (8000 spins): ' + cnt.join(' '));
+// odds: 20000 draws ~ 45 / 45 / 10, and the wheel slice always matches the prize
+const cnt = { 'Brain Test Analysis': 0, '90-Minute Trial Class': 0, 'Mystery Gift': 0 }; let mism = 0;
+for (let i = 0; i < 20000; i++) { const d = ctx.drawSlice_(); const n = ['Brain Test Analysis', '90-Minute Trial Class', 'Mystery Gift'][d.idx]; cnt[n]++; if (WH[d.slice] !== n) mism++; }
+ok(mism === 0, 'wheel slice always shows the drawn prize');
+ok(Math.abs(cnt['Mystery Gift'] / 200 - 10) < 1 && Math.abs(cnt['Brain Test Analysis'] / 200 - 45) < 1.5 && Math.abs(cnt['90-Minute Trial Class'] / 200 - 45) < 1.5,
+  'odds 45/45/10 (20000 draws): ' + Object.values(cnt).map(c => (c / 200).toFixed(1) + '%').join(' '));
+const pub = ctx.publicPrizes_();
+ok(pub.prizes.map(p => p.pct).join() === '45,45,10', 'page gets real odds: ' + pub.prizes.map(p => p.pct).join());
+// consultant name is saved with the registration
+const rc = call({ action: 'event_register', phone: '0177000001', parent: 'ZZ Cons', consultant: '  Ms Lim ', consent: true, kids: [{ name: 'K', gender: 'F', age: 6 }] });
+const sp = sheets.Spins.data, hs = sp[0], last = sp[sp.length - 1];
+ok(rc.ok && last[hs.indexOf('Consultant')] === 'Ms Lim', 'consultant saved in Spins');
+const pa = sheets.Parents.data, hp = pa[0];
+ok(pa.some(r => r[hp.indexOf('Phone')] === '60177000001' && r[hp.indexOf('Consultant')] === 'Ms Lim'), 'consultant saved in Parents');
+
 const S = 'test-staff';
 let L = call({ action: 'staff_spins', pin: 'test-view' });
-ok(L.ok && !L.canEdit && L.spins[0].phone === '60123456789', 'view pin can list');
+ok(L.ok && !L.canEdit && L.spins.some(x => x.phone === '60123456789'), 'view pin can list');
 ok(call({ action: 'staff_set_prize', pin: 'test-view', ref: r.ref, prize: 2 }).error === 'auth', 'view cannot change');
 let s = call({ action: 'staff_set_prize', pin: S, ref: r.ref, prize: 2 });
 ok(s.ok && s.spin.prize === 'Mystery Gift' && s.spin.expires === '' && s.spin.code === p.spin.code, 'teacher corrects to Mystery Gift, same code');

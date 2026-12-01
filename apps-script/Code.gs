@@ -19,10 +19,10 @@ var MAX_KIDS = 3;
 
 var TABS = {
   Bookings: ['Timestamp', 'Ref', 'Status', 'Parent', 'Phone', 'Email', 'No. of children', 'Children', 'Date', 'Time', 'Booked by', 'Date changes', 'Attendance', 'Notes', 'Last updated'],
-  Parents: ['Phone', 'Parent', 'Email', 'Created', 'Last updated'],
+  Parents: ['Phone', 'Parent', 'Email', 'Created', 'Last updated', 'Consultant'],
   Kids: ['Phone', 'Parent', 'Child', 'Gender', 'Age', 'Last updated'],
   Availability: ['Date', 'Time', 'Parents per slot', 'Last updated'],
-  Spins: ['Timestamp', 'Ref', 'Phone', 'Parent', 'Children', 'Prize', 'Status', 'Expires', 'Used at', 'Code'],
+  Spins: ['Timestamp', 'Ref', 'Phone', 'Parent', 'Children', 'Prize', 'Status', 'Expires', 'Used at', 'Code', 'Consultant'],
   Prizes: ['Prize (EN)', 'Prize (中文)', 'Weight', 'Valid days', 'Active', 'Worth'],
   Settings: ['Key', 'Value', 'Notes'],
   Log: ['Timestamp', 'Who', 'Action', 'Ref', 'Details'],
@@ -147,10 +147,23 @@ function rows_(n) {
   return out;
 }
 function setCells_(n, row, obj) {
+  ensureHeaders_(n);
   var s = sh_(n), h = TABS[n];
   Object.keys(obj).forEach(function (k) { var c = h.indexOf(k); if (c >= 0) s.getRange(row, c + 1).setValue(obj[k] == null ? '' : String(obj[k])); });
 }
+var headersChecked_ = {};
+function ensureHeaders_(n) {   // add header cells for new columns (e.g. Consultant) to tabs made before they existed
+  if (headersChecked_[n]) return; headersChecked_[n] = true;
+  try {
+    var s = sh_(n); if (!s || !TABS[n] || !s.getLastRow()) return;
+    var have = s.getRange(1, 1, 1, Math.max(1, s.getLastColumn())).getValues()[0].map(String);
+    TABS[n].forEach(function (h, i) {
+      if (!have[i]) { if (s.getMaxColumns() < i + 1) s.insertColumnsAfter(s.getMaxColumns(), i + 1 - s.getMaxColumns()); s.getRange(1, i + 1).setValue(h).setFontWeight('bold'); }
+    });
+  } catch (x) {}   // never block saving a row
+}
 function append_(n, obj) {
+  ensureHeaders_(n);
   sh_(n).appendRow(TABS[n].map(function (k) { return obj[k] == null ? '' : String(obj[k]); }));
 }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
@@ -273,10 +286,12 @@ function cleanKids_(list) {
   if (!kids.length || kids.some(function (c) { return !c.name || !c.gender || c.age < 3 || c.age > 15; })) return null;
   return kids;
 }
-function saveParent_(phone, parent, email, kids) {
+function saveParent_(phone, parent, email, kids, consultant) {
   var p = rows_('Parents').filter(function (r) { return String(r.Phone) === phone; })[0];
-  if (p) setCells_('Parents', p._row, { Parent: parent, Email: email, 'Last updated': now_() });
-  else append_('Parents', { Phone: phone, Parent: parent, Email: email, Created: now_(), 'Last updated': now_() });
+  var upd = { Parent: parent, Email: email, 'Last updated': now_() };
+  if (consultant) upd.Consultant = consultant;   // keep the old name if the parent leaves it blank
+  if (p) setCells_('Parents', p._row, upd);
+  else append_('Parents', { Phone: phone, Parent: parent, Email: email, Created: now_(), 'Last updated': now_(), Consultant: consultant || '' });
   var s = sh_('Kids'), old = rows_('Kids').filter(function (r) { return String(r.Phone) === phone; });
   for (var i = old.length - 1; i >= 0; i--) s.deleteRow(old[i]._row);   // replace this parent's kids list (data stays in the new rows)
   kids.forEach(function (c) { append_('Kids', { Phone: phone, Parent: parent, Child: c.name, Gender: c.gender, Age: c.age, 'Last updated': now_() }); });
@@ -483,7 +498,9 @@ function prizeList_() {
 }
 function publicPrizes_() {   // names only – weights stay on the server
   try { ensureSettings_(); } catch (x) {}
-  return { ok: true, enabled: setting_('SPIN_ENABLED', 'yes') === 'yes', prizes: prizeList_().map(function (p) { return { en: p.en, zh: p.zh, worth: p.worth }; }) };
+  var odds = wheelOdds_(), pct = {};
+  odds.list.forEach(function (o) { pct[o.idx] = Math.round(o.w / odds.total * 1000) / 10; });
+  return { ok: true, enabled: setting_('SPIN_ENABLED', 'yes') === 'yes', prizes: prizeList_().map(function (p, i) { return { en: p.en, zh: p.zh, worth: p.worth, pct: pct[i] }; }) };
 }
 function ts_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm:ss') : String(v || ''); }
 function spinOut_(s) {
@@ -517,10 +534,10 @@ function spin_(b) {
 // Physical wheel at the event. Parent registers (name, phone, children) → spins the real wheel →
 // taps the prize it landed on (once). Teachers can correct it and mark it given. One row per phone in Spins (Ref SW…).
 
-var EVENT_PRIZES = [   // Joseph's wheel: 3 Brain Test, 3 Trial Class, 2 Mystery Gift
-  ['Brain Test Analysis', '脑测分析', '3', '60', 'yes', 'RM388'],
-  ['90-Minute Trial Class', '90 分钟试课', '3', '60', 'yes', 'RM150'],
-  ['Mystery Gift', '神秘礼物', '2', '0', 'yes', '']
+var EVENT_PRIZES = [   // Joseph's wheel (3 Brain Test, 3 Trial Class, 2 Mystery Gift slices); Weight = % chance
+  ['Brain Test Analysis', '脑测分析', '45', '60', 'yes', 'RM388'],
+  ['90-Minute Trial Class', '90 分钟试课', '45', '60', 'yes', 'RM150'],
+  ['Mystery Gift', '神秘礼物', '10', '0', 'yes', '']
 ];
 var upgradedPrizes_ = false;
 function upgradePrizes_() {   // replaces only the original demo prizes; never touches prizes a teacher has edited
@@ -699,7 +716,7 @@ function eventOut_(r) { return { ref: String(r.Ref), parent: mask_(r.Parent), sp
   kidsN: String(r.Children || '').split(';').filter(function (x) { return x.trim(); }).length, booking: prizeBookingOut_(String(r.Ref)) }; }
 function eventRegister_(b) {   // step 1: details before going to the physical wheel (one per phone number)
   if (setting_('SPIN_ENABLED', 'yes') !== 'yes') return { ok: false, error: 'spin_off' };
-  var phone = normPhone_(b.phone), parent = clean_(b.parent, 80), kids = cleanKids_(b.kids);
+  var phone = normPhone_(b.phone), parent = clean_(b.parent, 80), kids = cleanKids_(b.kids), consultant = clean_(b.consultant, 60);
   if (!phone) return { ok: false, error: 'phone' };
   var done = eventFind_(phone);
   if (done) { var o = eventOut_(done); o.ok = true; o.already = true; return o; }
@@ -707,8 +724,8 @@ function eventRegister_(b) {   // step 1: details before going to the physical w
   if (!parent) return { ok: false, error: 'parent' };
   if (!kids) return { ok: false, error: 'kids' };
   if (!b.consent) return { ok: false, error: 'consent' };
-  saveParent_(phone, parent, parentInfo_(phone).email, kids);
-  var row = { Timestamp: now_(), Ref: eventRef_(), Phone: phone, Parent: parent, Children: kidsText_(kids), Prize: '', Status: 'Registered', Expires: '', Code: '' };
+  saveParent_(phone, parent, parentInfo_(phone).email, kids, consultant);
+  var row = { Timestamp: now_(), Ref: eventRef_(), Phone: phone, Parent: parent, Children: kidsText_(kids), Prize: '', Status: 'Registered', Expires: '', Code: '', Consultant: consultant };
   append_('Spins', row);
   log_('parent', 'event_register', row.Ref, kids.length + ' child(ren)');
   var out = eventOut_(row); out.ok = true; return out;
@@ -720,29 +737,42 @@ function setPrize_(r, idx, by) {
   var code = String(r.Code || '') || 'P' + Math.random().toString(36).slice(2, 8).toUpperCase();
   setCells_('Spins', r._row, { Prize: p.en, Status: 'Won', Expires: exp, Code: code });
   log_(by, 'prize', String(r.Ref), p.en);
-  if (by === 'parent') notify_('Spin & Win ' + r.Ref + ': ' + p.en, ['Ref: ' + r.Ref, 'Prize: ' + p.en, 'Code: ' + code, 'Parent: ' + r.Parent, 'Phone: +' + r.Phone, 'Children: ' + r.Children]);
+  if (by === 'parent') notify_('Spin & Win ' + r.Ref + ': ' + p.en, ['Ref: ' + r.Ref, 'Prize: ' + p.en, 'Code: ' + code, 'Parent: ' + r.Parent, 'Phone: +' + r.Phone, 'Children: ' + r.Children, 'Consultant: ' + (r.Consultant || '-')]);
   var row = eventFind_(String(r.Phone)) || r;
   var o = eventOut_(row); o.ok = true; return o;
 }
-// The online wheel: 8 equal slices, clockwise from the top (same order as the poster).
-// The server picks the slice (1 in 8 each, from a secure random UUID), saves the prize, and only then
-// tells the page where to stop – so the result cannot be changed on the phone and is the same if reloaded.
+// The online wheel: 8 slices, clockwise from the top (same order as the poster).
+// Odds come from the Weight column of the Prizes tab (now 45 / 45 / 10) and are shown on the page as %.
+// The server draws the prize with a secure random number, saves it, then tells the page which slice of
+// that prize to stop on – so the result cannot be changed on the phone and is the same if reloaded.
 var WHEEL = ['Brain Test Analysis', '90-Minute Trial Class', 'Brain Test Analysis', '90-Minute Trial Class',
   'Mystery Gift', '90-Minute Trial Class', 'Brain Test Analysis', 'Mystery Gift'];
 var PRIZE_MAX_DAYS = 60;
-function fairSlice_() {   // uniform 0..7: 32 random bits of a v4 UUID, and 8 divides 2^32 exactly
-  return parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % WHEEL.length;
+function secureRand_() {   // uniform in [0,1): the first 48 bits of a v4 UUID are random
+  return parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) / 281474976710656;
+}
+function wheelOdds_() {   // active prizes that are on the wheel, with their weights
+  var list = [];
+  prizeList_().forEach(function (p, i) { if (p.w > 0 && WHEEL.indexOf(p.en) >= 0) list.push({ idx: i, en: p.en, w: p.w }); });
+  return { list: list, total: list.reduce(function (a, o) { return a + o.w; }, 0) };
+}
+function drawSlice_() {   // -> { slice, idx, pct }
+  var odds = wheelOdds_(); if (!odds.total) return null;
+  var x = secureRand_() * odds.total, pick = odds.list[odds.list.length - 1];
+  for (var k = 0; k < odds.list.length; k++) { x -= odds.list[k].w; if (x < 0) { pick = odds.list[k]; break; } }
+  var slices = []; WHEEL.forEach(function (n, i) { if (n === pick.en) slices.push(i); });
+  return { slice: slices[Math.floor(secureRand_() * slices.length)], idx: pick.idx, pct: Math.round(pick.w / odds.total * 1000) / 10 };
 }
 function eventSpin_(b) {
   if (setting_('SPIN_ENABLED', 'yes') !== 'yes') return { ok: false, error: 'spin_off' };
   var phone = normPhone_(b.phone), r = eventFind_(phone);
   if (!r || String(r.Ref) !== String(b.ref || '')) return { ok: false, error: 'notfound' };
   if (r.Prize) { var o = eventOut_(r); o.ok = true; o.already = true; return o; }   // one spin per parent
-  var slice = fairSlice_(), idx = indexOf_(WHEEL[slice]);
-  if (idx < 0) return { ok: false, error: 'no_prizes' };
-  log_('parent', 'spin', String(r.Ref), 'slice ' + (slice + 1) + ' of 8: ' + WHEEL[slice]);
-  var out = setPrize_(r, idx, 'parent');
-  out.slice = slice;
+  var d = drawSlice_();
+  if (!d) return { ok: false, error: 'no_prizes' };
+  log_('parent', 'spin', String(r.Ref), WHEEL[d.slice] + ' (chance ' + d.pct + '%), wheel stops on slice ' + (d.slice + 1) + ' of 8');
+  var out = setPrize_(r, d.idx, 'parent');
+  out.slice = d.slice;
   return out;
 }
 function eventPick_(b) {   // old self-reported pick (physical wheel) – no longer routed for parents
@@ -901,7 +931,7 @@ var STYLE = {
     'Class date (staff)': 135, Notes: 220, 'Last updated': 150, Date: 105, Time: 80, 'Booked by': 95, 'Date changes': 95,
     Attendance: 105, Child: 160, Gender: 80, Age: 60, Created: 150, 'Parents per slot': 110, Prize: 150, Expires: 105,
     'Used at': 150, Code: 100, 'Prize (EN)': 150, 'Prize (中文)': 150, Weight: 80, 'Valid days': 90, Active: 75,
-    Key: 160, Value: 220, Who: 80, Action: 100, Details: 420 },
+    Key: 160, Value: 220, Who: 80, Action: 100, Details: 420, Consultant: 150 },
   center: ['Ref', 'Payment', 'Status', 'No. of children', 'Amount (RM)', 'Language', 'Date', 'Time', 'Date changes',
     'Attendance', 'Gender', 'Age', 'Weight', 'Valid days', 'Active', 'Code', 'Class date (staff)']
 };
@@ -966,4 +996,14 @@ function styleRegistrations_(sh, heads, rows) {
   sh.getRange(1, col('Payment')).setNote('Teachers: check the bank slip, then choose Verified or Rejected.');
   sh.getRange(1, col('Class date (staff)')).setNote('Fill in the class date after contacting the parent. Parents see it when they look up their phone number.');
   sh.getRange(1, col('Status')).setNote('New → Contacted → Scheduled → Attended / No-show. Cancelled hides it from the parent.');
+}
+
+// One-time setup for the 45/45/10 odds and the Consultant column (safe to run again).
+function setupOddsAndConsultant() {
+  ensureHeaders_('Spins'); ensureHeaders_('Parents');
+  var sh = sh_('Prizes'), v = sh.getDataRange().getValues(), want = { 'Brain Test Analysis': 45, '90-Minute Trial Class': 45, 'Mystery Gift': 10 };
+  var wc = v[0].map(String).indexOf('Weight');
+  for (var i = 1; i < v.length; i++) if (want[String(v[i][0])] != null) sh.getRange(i + 1, wc + 1).setValue(String(want[String(v[i][0])]));
+  styleSheets();
+  console.log(JSON.stringify(publicPrizes_().prizes));
 }

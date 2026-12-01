@@ -5,6 +5,9 @@ const sheets = {};
 function Sheet(name) { this.name = name; this.data = []; }
 Sheet.prototype = {
   getLastRow() { return this.data.length; },
+  getLastColumn() { return this.data[0] ? this.data[0].length : 0; },
+  getMaxColumns() { return 26; },
+  insertColumnsAfter() {},
   getDataRange() { const d = this.data; return { getValues: () => d.map(r => r.slice()) }; },
   getRange(a, b, c, d) {
     const s = this;
@@ -12,6 +15,7 @@ Sheet.prototype = {
     return {
       setValues(v) { v.forEach((row, i) => { s.data[a - 1 + i] = s.data[a - 1 + i] || []; row.forEach((x, j) => s.data[a - 1 + i][b - 1 + j] = x); }); return this; },
       setFontWeight() { return this; },
+      getValues() { const out = []; for (let i = 0; i < c; i++) { const row = s.data[a - 1 + i] || []; const o = []; for (let j = 0; j < d; j++) o.push(row[b - 1 + j] == null ? '' : row[b - 1 + j]); out.push(o); } return out; },
       clearContent() { for (let i = 0; i < c; i++) { const row = s.data[a - 1 + i]; if (row) for (let j = 0; j < d; j++) row[b - 1 + j] = ''; } return this; },
       setValue(v) { while (s.data.length < a) s.data.push([]); s.data[a - 1][b - 1] = v; return this; }
     };
