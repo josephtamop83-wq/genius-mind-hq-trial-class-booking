@@ -14,7 +14,7 @@ ok(!sl.slots.some(s => s.d === '2026-12-10'), 'no Thursday');
 // winners
 function winner(ph, nk, prize) {
   const kids = Array.from({ length: nk }, (_, i) => ({ name: 'ZZ TEST ' + ph + '-' + i, gender: 'M', age: 6 }));
-  const r = call({ action: 'event_register', phone: ph, parent: 'ZZ TEST ' + ph, kids, consent: true });
+  const r = call({ action: 'event_register', phone: ph, parent: 'ZZ TEST ' + ph, consultant: 'ZZ Sales', kids, consent: true });
   call({ action: 'staff_set_prize', pin: 'test-staff', ref: r.ref, prize });
   return r.ref;
 }

@@ -12,7 +12,7 @@ ok(!sl.slots.some(s => [0, 1].includes(new Date(s.d + 'T00:00Z').getUTCDay())), 
 ok(sl.slots.some(s => s.d === '2026-12-10') && sl.slots.some(s => s.d === '2026-12-12'), 'Thu, Sat open');
 function winner(ph, nk, prize) {
   const kids = Array.from({ length: nk }, (_, i) => ({ name: 'ZZ TEST ' + ph + '-' + i, gender: 'F', age: 7 }));
-  const r = call({ action: 'event_register', phone: ph, parent: 'ZZ TEST ' + ph, kids, consent: true });
+  const r = call({ action: 'event_register', phone: ph, parent: 'ZZ TEST ' + ph, consultant: 'ZZ Sales', kids, consent: true });
   call({ action: 'staff_set_prize', pin: 'test-staff', ref: r.ref, prize }); return r.ref;
 }
 const A = winner('0131000001', 2, 0), B = winner('0131000002', 1, 0), C = winner('0131000003', 1, 1), D = winner('0131000004', 1, 2);

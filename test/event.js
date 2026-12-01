@@ -7,11 +7,13 @@ const pz = get('prizes'); ok(pz.prizes.length === 3 && pz.prizes[0].en === 'Brai
 ok(sheets.Prizes.data[0].includes('Worth'), 'Worth header added');
 const kids = [{ name: 'ZZ TEST Kid', gender: 'F', age: 6 }];
 ok(call({ action: 'event_register', phone: '0123456789', check: true }).found === false, 'check: not registered');
-ok(call({ action: 'event_register', phone: '0123456789', parent: 'ZZ TEST', kids }).error === 'consent', 'needs consent');
-ok(call({ action: 'event_register', phone: '0123456789', parent: 'ZZ TEST', kids: [{ name: '', gender: 'F', age: 6 }], consent: true }).error === 'kids', 'needs kids');
-let r = call({ action: 'event_register', phone: '012-345 6789', parent: 'ZZ TEST Parent', kids, consent: true });
+ok(call({ action: 'event_register', phone: '0123456789', parent: 'ZZ TEST', kids, consent: true }).error === 'consultant', 'needs consultant');
+ok(call({ action: 'event_register', phone: '0123456789', parent: 'ZZ TEST', consultant: '   ', kids, consent: true }).error === 'consultant', 'blank consultant rejected');
+ok(call({ action: 'event_register', phone: '0123456789', parent: 'ZZ TEST', consultant: 'ZZ Sales', kids }).error === 'consent', 'needs consent');
+ok(call({ action: 'event_register', phone: '0123456789', parent: 'ZZ TEST', consultant: 'ZZ Sales', kids: [{ name: '', gender: 'F', age: 6 }], consent: true }).error === 'kids', 'needs kids');
+let r = call({ action: 'event_register', phone: '012-345 6789', parent: 'ZZ TEST Parent', consultant: 'ZZ Sales', kids, consent: true });
 ok(r.ok && /^SW\d{6}-001$/.test(r.ref) && r.index === -1 && r.spin.status === 'Registered', 'registered ' + r.ref);
-let r2 = call({ action: 'event_register', phone: '0123456789', parent: 'Other', kids, consent: true });
+let r2 = call({ action: 'event_register', phone: '0123456789', parent: 'Other', consultant: 'ZZ Sales', kids, consent: true });
 ok(r2.already && r2.ref === r.ref && r2.parent.indexOf('***') > 0, 'one per phone, masked name');
 ok(call({ action: 'event_pick', phone: '0123456789', ref: r.ref, prize: 0 }).error === 'unknown', 'parents can no longer choose their own prize');
 ok(call({ action: 'event_spin', phone: '0123456789', ref: 'SW000000-001' }).error === 'notfound', 'wrong ref');

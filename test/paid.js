@@ -12,7 +12,7 @@ let r = call(Object.assign({}, base, { phone: '0141000001', kids: kids(5), date:
 ok(r.ok && r.amount === 195 && r.cls === 'Chinese Class' && r.booking, 'paid 5 kids RM195 ' + r.ref + ' ' + r.booking);
 ok(get('prize_slots').slots.find(s => s.d === '2026-12-12' && s.t === '09:00').left === 5, 'shared seats: 5 left for prize winners');
 // prize winner with 3 kids fills to 8, then paid 3 → full
-const w = call({ action: 'event_register', phone: '0141000002', parent: 'ZZ TEST W', consent: true, kids: [1, 2, 3].map(i => ({ name: 'ZZ W' + i, gender: 'M', age: 6 })) });
+const w = call({ action: 'event_register', phone: '0141000002', parent: 'ZZ TEST W', consultant: 'ZZ Sales', consent: true, kids: [1, 2, 3].map(i => ({ name: 'ZZ W' + i, gender: 'M', age: 6 })) });
 call({ action: 'staff_set_prize', pin: 'test-staff', ref: w.ref, prize: 1 });
 ok(call({ action: 'prize_book', phone: '0141000002', ref: w.ref, date: '2026-12-12', time: '09:00' }).ok, 'prize winner 3 kids (8/10)');
 let x = call(Object.assign({}, base, { phone: '0141000003', kids: kids(3), date: '2026-12-12', time: '09:00' }));

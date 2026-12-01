@@ -91,7 +91,7 @@ var ICON = ['🧠', '🎓', '🎁'], CLS = ['bt', 'tc', 'mg'];
 var T = {
  en: { sub: 'Lucky Draw · Spin & Win', intro: 'Fill in your details, then spin the wheel! One spin per family.',
   phone: 'Mobile number', phone_ph: 'e.g. 012-3456789', cont: 'Continue', busy: 'Please wait…',
-  h_form: 'Your details', parent: 'Parent name', consultant: 'Consultant name', consultant_opt: '(optional)', consultant_ph: 'e.g. the consultant who will follow up with you', child: 'Child', cname: "Child's name", gender: 'Gender', male: 'Male', female: 'Female',
+  h_form: 'Your details', parent: 'Parent name', consultant: 'Consultant name', consultant_ph: 'Name of the consultant who will follow up with you', e_consultant: 'Please enter your consultant’s name.', child: 'Child', cname: "Child's name", gender: 'Gender', male: 'Male', female: 'Female',
   age: 'Age', choose: 'Choose…', add: '+ Add another child', remove: 'Remove', register: 'Register & get my spin',
   consent: 'I agree that Genius Mind Academy may collect and use my details for this lucky draw and to contact me about my prize (PDPA).',
   e_phone: 'Please enter a valid Malaysian mobile number.', e_parent: 'Please enter the parent name.', e_kids: "Please fill in each child's name, gender and age (3–15).",
@@ -115,7 +115,7 @@ var T = {
   days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] },
  zh: { sub: '幸运转盘 Spin & Win', intro: '先填写资料，就可以转转盘！每个家庭可以转一次。',
   phone: '手机号码', phone_ph: '例如 012-3456789', cont: '继续', busy: '请稍候…',
-  h_form: '填写资料', parent: '家长姓名', consultant: '顾问（Consultant）姓名', consultant_opt: '（可不填）', consultant_ph: '例如：负责跟进您的顾问', child: '孩子', cname: '孩子姓名', gender: '性别', male: '男', female: '女',
+  h_form: '填写资料', parent: '家长姓名', consultant: '顾问（Consultant）姓名', consultant_ph: '负责跟进您的顾问的名字', e_consultant: '请填写负责您的顾问（Consultant）姓名。', child: '孩子', cname: '孩子姓名', gender: '性别', male: '男', female: '女',
   age: '年龄', choose: '请选择…', add: '+ 添加孩子', remove: '删除', register: '登记，领取转盘机会',
   consent: '我同意 Genius Mind Academy 为这次抽奖及联络我领奖而收集和使用我的资料（PDPA）。',
   e_phone: '请输入有效的马来西亚手机号码。', e_parent: '请输入家长姓名。', e_kids: '请填写每位孩子的姓名、性别和年龄（3–15 岁）。',
@@ -163,7 +163,7 @@ function render() {
     h = '<img class="poster small" src="poster.webp" alt=""><div class="head"><h2>' + t('h_form') + '</h2></div><div class="card">' +
       '<label class="f">' + t('parent') + ' *</label><input type="text" id="parent" autocomplete="name" value="' + esc(S.parent) + '"' + bad(!S.parent.trim()) + '>' +
       '<label class="f">' + t('phone') + '</label><input type="tel" value="' + esc(showPhone(S.phone)) + '" disabled>' +
-      '<label class="f">' + t('consultant') + ' <small>' + t('consultant_opt') + '</small></label><input type="text" id="consultant" maxlength="60" placeholder="' + esc(t('consultant_ph')) + '" value="' + esc(S.consultant || '') + '"></div>';
+      '<label class="f">' + t('consultant') + ' *</label><input type="text" id="consultant" maxlength="60" autocomplete="off" placeholder="' + esc(t('consultant_ph')) + '" value="' + esc(S.consultant || '') + '"' + bad(!(S.consultant || '').trim()) + '></div>';
     S.kids.forEach(function (c, i) {
       h += '<div class="card child"><h4>' + t('child') + ' ' + (i + 1) + '</h4>' + (S.kids.length > 1 ? '<button class="rm" data-rm="' + i + '">' + t('remove') + '</button>' : '') +
         '<label class="f">' + t('cname') + ' *</label><input type="text" data-c="' + i + '" data-k="name" value="' + esc(c.name) + '"' + bad(!c.name.trim()) + '>' +
@@ -331,7 +331,7 @@ function celebrate(j) {
   document.body.appendChild(pop);
   pop.querySelector('#see').onclick = function () { pop.remove(); W.state = ''; show(j); };
 }
-function errOf(j) { if (!j) return t('e_net'); return { phone: t('e_phone'), parent: t('e_parent'), kids: t('e_kids'), consent: t('e_consent'), spin_off: t('off') }[j.error] || t('e_net'); }
+function errOf(j) { if (!j) return t('e_net'); return { phone: t('e_phone'), parent: t('e_parent'), consultant: t('e_consultant'), kids: t('e_kids'), consent: t('e_consent'), spin_off: t('off') }[j.error] || t('e_net'); }
 function lookup(ph, quiet) {
   S.busy = true; if (!quiet) render();
   api({ action: 'event_register', phone: ph, check: true }, function (j) {
@@ -367,7 +367,7 @@ document.addEventListener('click', function (e) {
   if (el.id === 'other') { try { localStorage.removeItem(KEY); } catch (x) {} S.phone = ''; S.parent = ''; S.kids = [{ name: '', gender: '', age: '' }]; S.consent = false; S.ev = null; S.stage = 'phone'; render(); return; }
   if (el.id === 'go') { var ph = normPhone(S.phone); if (!ph) { S.err = t('e_phone'); render(); return; } lookup(ph); return; }
   if (el.id === 'reg') {
-    var er = !S.parent.trim() ? t('e_parent') : S.kids.some(function (c) { return !c.name.trim() || !c.gender || !(+c.age >= 3 && +c.age <= 15); }) ? t('e_kids') : !S.consent ? t('e_consent') : '';
+    var er = !S.parent.trim() ? t('e_parent') : !(S.consultant || '').trim() ? t('e_consultant') : S.kids.some(function (c) { return !c.name.trim() || !c.gender || !(+c.age >= 3 && +c.age <= 15); }) ? t('e_kids') : !S.consent ? t('e_consent') : '';
     if (er) { S.err = er; S.showBad = true; render(); return; }
     S.showBad = false; S.busy = true; S.err = ''; render();
     api({ action: 'event_register', phone: S.phone, parent: S.parent.trim(), consultant: (S.consultant || '').trim(), consent: true, kids: S.kids.map(function (c) { return { name: c.name.trim(), gender: c.gender, age: +c.age }; }) }, function (j) {

@@ -289,7 +289,7 @@ function cleanKids_(list) {
 function saveParent_(phone, parent, email, kids, consultant) {
   var p = rows_('Parents').filter(function (r) { return String(r.Phone) === phone; })[0];
   var upd = { Parent: parent, Email: email, 'Last updated': now_() };
-  if (consultant) upd.Consultant = consultant;   // keep the old name if the parent leaves it blank
+  if (consultant) upd.Consultant = consultant;
   if (p) setCells_('Parents', p._row, upd);
   else append_('Parents', { Phone: phone, Parent: parent, Email: email, Created: now_(), 'Last updated': now_(), Consultant: consultant || '' });
   var s = sh_('Kids'), old = rows_('Kids').filter(function (r) { return String(r.Phone) === phone; });
@@ -722,6 +722,7 @@ function eventRegister_(b) {   // step 1: details before going to the physical w
   if (done) { var o = eventOut_(done); o.ok = true; o.already = true; return o; }
   if (b.check) return { ok: true, found: false };
   if (!parent) return { ok: false, error: 'parent' };
+  if (!consultant) return { ok: false, error: 'consultant' };   // required: the consultant (sales) who follows up and gets the commission
   if (!kids) return { ok: false, error: 'kids' };
   if (!b.consent) return { ok: false, error: 'consent' };
   saveParent_(phone, parent, parentInfo_(phone).email, kids, consultant);
