@@ -41,17 +41,42 @@
 .pbtn a.w{background:#25d366;border-color:#25d366;color:#fff}
 .bk{background:#e3f4fd;border:2px solid #2f9bd9;border-radius:16px;padding:14px;text-align:center;margin:10px 0}
 .bk .d{font-family:Fredoka,sans-serif;font-size:22px;color:#1d6fa5}
-/* online wheel: only the slices turn; rim, centre gift, pointer and kids stay still (poster.webp is 654×1010, transparent) */
-.wheel{position:relative;width:min(100%,max(320px,calc((100svh - 230px)*654/1010)));margin:0 auto;aspect-ratio:654/1010;user-select:none;-webkit-user-select:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.wheel img{position:absolute;display:block;pointer-events:none}
+/* online wheel (poster2.webp 1100×1687, transparent): only the slices turn; rim, centre gift, pointer and the kids stay in front */
+.wheel{position:relative;width:min(100%,max(320px,calc((100svh - 230px)*1100/1687)));margin:0 auto;aspect-ratio:1100/1687;user-select:none;-webkit-user-select:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wheel img,.wheel svg{position:absolute;display:block;pointer-events:none}
 .wheel .bg{inset:0;width:100%;height:100%}
-.wheel .disk{left:16.820%;top:20.495%;width:65.138%;will-change:transform}
-.wheel .ring{position:absolute;left:16.820%;top:20.495%;width:65.138%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 2px #f6c400;pointer-events:none}
-.wheel .hub{left:40.061%;top:35.545%;width:18.654%}
-.wheel .ptr{left:44.190%;top:17.228%;width:11.621%;transform-origin:50% 15%;transition:transform .08s}
+.wheel .disk{left:16.996%;top:20.996%;width:63.574%;will-change:transform}
+.wheel .glow{left:16.996%;top:20.996%;width:63.574%;aspect-ratio:1;opacity:0;overflow:visible}
+.wheel .glow.on{animation:glow .45s ease-in-out 6 alternate}
+@keyframes glow{from{opacity:0}to{opacity:1}}
+.wheel .ring{left:14.607%;top:19.439%;width:68.351%}
+.wheel .hub{left:37.896%;top:34.624%;width:21.773%}
+.wheel .front{left:19.293%;top:55.231%;width:56.362%}
+.wheel .ptr{left:43.408%;top:18.270%;width:11.024%;transform-origin:50% 12%;transition:transform .08s}
 .wheel .ptr.tick{transform:rotate(-14deg)}
+.wheel .ptr.win{animation:ptrwin .5s ease-in-out 3}
+@keyframes ptrwin{50%{transform:translateY(-8%) scale(1.15)}}
 .wheel .hub.ready{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(1.08)}}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.wheel .snd{position:absolute;right:2%;top:1%;z-index:4;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:19px;cursor:pointer;pointer-events:auto}
+/* celebrations */
+.pop .card.bt{background:radial-gradient(circle at 50% 0,#fff6c9,#fff 60%);border:3px solid #f6c400;box-shadow:0 0 0 6px rgba(246,196,0,.25),0 20px 60px rgba(0,0,0,.3)}
+.pop .card.tc{background:radial-gradient(circle at 50% 0,#dff3ff,#fff 60%);border:3px solid #2f9bd9}
+.pop .card.mg{background:radial-gradient(circle at 50% 0,#f6e3ff,#fff 60%);border:3px solid #b05ad0}
+.pop .tag{display:inline-block;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:800;letter-spacing:.5px;margin-bottom:6px;color:#fff}
+.pop .bt .tag{background:linear-gradient(90deg,#f0a500,#f6c400)}.pop .tc .tag{background:#2f9bd9}.pop .mg .tag{background:#b05ad0}
+.pop .big{font-size:64px;line-height:1.1;display:inline-block;animation:bounce 1s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes bounce{0%{transform:scale(0) rotate(-30deg)}100%{transform:scale(1) rotate(0)}}
+.pop .gbox{font-size:72px;display:inline-block;animation:shake .5s ease-in-out 3}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg) scale(1.05)}75%{transform:rotate(14deg) scale(1.05)}}
+.pop .reveal{opacity:0;transform:scale(.6);transition:all .45s cubic-bezier(.3,1.6,.5,1)}
+.pop .reveal.on{opacity:1;transform:none}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.fx i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+.fx b{position:absolute;top:-50px;font-size:30px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(112vh) rotate(720deg)}}
+.fx .spark{position:absolute;width:8px;height:8px;border-radius:50%;animation:spark 1.1s cubic-bezier(.1,.7,.3,1) forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy));opacity:0}}
 .poster{background:none}
 .spinstage .head{margin-bottom:4px}
 .spinstage .ctrl{max-width:440px;margin:0 auto}
@@ -154,13 +179,13 @@ function render() {
   document.getElementById('hdr').innerHTML = headerHtml(t('sub'));
   [].forEach.call(document.querySelectorAll('.lang button'), function (b) { b.classList.toggle('on', b.dataset.lang === S.lang); });
   var h = '';
-  if (!S.enabled) h = '<img class="poster" src="poster.webp" alt="Spin & Win"><div class="note">' + t('off') + '</div>';
+  if (!S.enabled) h = '<img class="poster" src="poster2.webp" alt="Spin & Win"><div class="note">' + t('off') + '</div>';
   else if (S.stage === 'phone') {
-    h = '<img class="poster" src="poster.webp" alt="Lucky Draw Spin Wheel"><p class="hint" style="text-align:center;font-size:15px"><b>' + t('intro') + '</b></p>' +
+    h = '<img class="poster" src="poster2.webp" alt="Lucky Draw Spin Wheel"><p class="hint" style="text-align:center;font-size:15px"><b>' + t('intro') + '</b></p>' +
       '<div class="card"><label class="f">' + t('phone') + '</label><input type="tel" id="phone" inputmode="tel" autocomplete="tel" placeholder="' + t('phone_ph') + '" value="' + esc(S.phone) + '">' +
       (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') + '<button class="btn pri" id="go" style="width:100%;margin-top:12px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? t('busy') : t('cont')) + '</button></div>';
   } else if (S.stage === 'form') {
-    h = '<img class="poster small" src="poster.webp" alt=""><div class="head"><h2>' + t('h_form') + '</h2></div><div class="card">' +
+    h = '<img class="poster small" src="poster2.webp" alt=""><div class="head"><h2>' + t('h_form') + '</h2></div><div class="card">' +
       '<label class="f">' + t('parent') + ' *</label><input type="text" id="parent" autocomplete="name" value="' + esc(S.parent) + '"' + bad(!S.parent.trim()) + '>' +
       '<label class="f">' + t('phone') + '</label><input type="tel" value="' + esc(showPhone(S.phone)) + '" disabled>' +
       '<label class="f">' + t('consultant') + ' *</label><input type="text" id="consultant" maxlength="60" autocomplete="off" placeholder="' + esc(t('consultant_ph')) + '" value="' + esc(S.consultant || '') + '"' + bad(!(S.consultant || '').trim()) + '></div>';
@@ -176,8 +201,10 @@ function render() {
       '<button class="btn pri" id="reg" style="width:100%;margin-top:14px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? t('busy') : t('register')) + '</button>';
   } else if (S.stage === 'wheel') {
     h = '<div class="spinstage"><div class="head"><h2>' + t('h_ready') + '</h2><p>' + t('ready_p') + '</p></div>' +
-      '<div class="wheel" id="wheel"><img class="bg" src="poster.webp" alt="Lucky Draw Spin Wheel"><img class="disk" id="disk" src="wheel-disk.webp" alt="" style="transform:rotate(' + W.a + 'deg)">' +
-      '<div class="ring"></div><img class="hub' + (W.state ? '' : ' ready') + '" id="hub" src="wheel-hub.png" alt=""><img class="ptr" id="ptr" src="wheel-pointer.png" alt=""></div>' +
+      '<div class="wheel" id="wheel"><img class="bg" src="poster2.webp" alt="Lucky Draw Spin Wheel"><img class="disk" id="disk" src="w2-disk.webp" alt="" style="transform:rotate(' + W.a + 'deg)">' +
+      '<svg class="glow" id="glow" viewBox="-100 -100 200 200"><path d="M0 0 L' + (-100 * Math.sin(Math.PI / 8)).toFixed(2) + ' ' + (-100 * Math.cos(Math.PI / 8)).toFixed(2) + ' A100 100 0 0 1 ' + (100 * Math.sin(Math.PI / 8)).toFixed(2) + ' ' + (-100 * Math.cos(Math.PI / 8)).toFixed(2) + ' Z" fill="rgba(255,255,255,.55)" stroke="#fff" stroke-width="3"/></svg>' +
+      '<img class="ring" src="w2-ring.webp" alt=""><img class="hub' + (W.state ? '' : ' ready') + '" id="hub" src="w2-hub.webp" alt=""><img class="front" src="w2-front.webp" alt=""><img class="ptr" id="ptr" src="w2-ptr.webp" alt="">' +
+      '<button class="snd" id="snd" aria-label="sound">' + (S.sound ? '🔊' : '🔇') + '</button></div>' +
       '<button class="spinbtn" id="spin"' + (W.state ? ' disabled' : '') + '>' + (W.state ? t('spinning') : t('spin')) + '</button><div class="ctrl">' +
       '<p class="fair">🔒 ' + fairText() + '</p>' + (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') +
       '<p class="hint" style="text-align:center">' + t('ref') + ' ' + esc(S.ev.ref) + '</p></div></div>';
@@ -282,14 +309,34 @@ function show(j) { S.ev = j; S.sure = -1; S.stage = j.spin && j.spin.prize ? 'do
   if (S.stage === 'done' && (j.index === 1 || j.index === 0) && !j.booking) { S.slots = null; S.cm = ''; S.cd = ''; loadSlots(); }
   render(); window.scrollTo(0, 0); }
 var W = { a: 0, state: '', raf: 0 };   // wheel angle (deg, clockwise), state: '' | 'spin' | 'stop'
+S.sound = (function () { try { return localStorage.getItem('gma_sound') !== 'off'; } catch (x) { return true; } })();
+var AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function tone(f, at, dur, type, vol) {
+  var a = AC; if (!a || !S.sound) return;
+  var o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + (at || 0);
+  o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.15, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function tickFx() { tone(1500, 0, 0.035, 'square', 0.05); if (navigator.vibrate && S.sound) try { navigator.vibrate(6); } catch (x) {} }
+var TUNES = {   // per prize: notes (Hz) for the win jingle
+  bt: [[523, 0], [659, .12], [784, .24], [1047, .36], [784, .52], [1047, .64], [1319, .76], [1568, .9]],
+  tc: [[659, 0], [784, .12], [988, .24], [1319, .38], [1175, .52], [1319, .64]],
+  mg: [[1568, 0], [1319, .1], [1760, .2], [2093, .3], [1760, .42], [2349, .55], [2637, .7]]
+};
+function winFx(kind) {
+  (TUNES[kind] || TUNES.tc).forEach(function (n) { tone(n[0], n[1], 0.32, kind === 'mg' ? 'triangle' : 'square', 0.07); tone(n[0] / 2, n[1], 0.32, 'sine', 0.05); });
+  if (navigator.vibrate && S.sound) try { navigator.vibrate(kind === 'bt' ? [80, 60, 80, 60, 200] : [60, 50, 120]); } catch (x) {}
+}
 function setAngle(a) {
   var d = document.getElementById('disk'); if (d) d.style.transform = 'rotate(' + a + 'deg)';
   var k = Math.floor((a + 22.5) / 45);   // pointer ticks each time a slice edge passes
-  if (k !== W.k) { W.k = k; var p = document.getElementById('ptr'); if (p) { p.classList.add('tick'); clearTimeout(W.tt); W.tt = setTimeout(function () { p.classList.remove('tick'); }, 70); } }
+  if (k !== W.k) { W.k = k; if (W.state === 'spin') tickFx(); var p = document.getElementById('ptr'); if (p) { p.classList.add('tick'); clearTimeout(W.tt); W.tt = setTimeout(function () { p.classList.remove('tick'); }, 70); } }
   W.a = a;
 }
 function startSpin() {
   if (W.state) return;
+  audio();   // sound must start from the tap itself (mobile browsers)
   W.state = 'spin'; S.err = ''; render();
   var speed = 0, last = performance.now(), res = null, landing = null;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, VMAX = 900;
@@ -308,7 +355,7 @@ function startSpin() {
     } else {
       var x = Math.min(1, (now - landing.t0) / landing.T);
       setAngle(landing.a0 + landing.d * (1 - Math.pow(1 - x, 3)));
-      if (x >= 1) { W.state = 'stop'; setTimeout(function () { celebrate(res.j); }, 500); return; }
+      if (x >= 1) { W.state = 'stop'; landed(res.slice); setTimeout(function () { celebrate(res.j); }, 1400); return; }
     }
     W.raf = requestAnimationFrame(frame);
   }
@@ -318,17 +365,44 @@ function startSpin() {
     res = j && j.ok && j.slice >= 0 ? { ok: true, slice: j.slice, j: j } : { ok: false, j: j };
   });
 }
+function landed(slice) {   // flash the winning slice where it stopped
+  var g = document.getElementById('glow'), p = document.getElementById('ptr');
+  if (g) { var off = ((slice * 45 + W.a) % 360 + 540) % 360 - 180; g.style.transform = 'rotate(' + off + 'deg)'; g.classList.add('on'); }
+  if (p) p.classList.add('win');
+}
+function kindOf(name) { return /brain/i.test(name) ? 'bt' : /mystery/i.test(name) ? 'mg' : 'tc'; }
+function fx(kind) {
+  var n, c = document.createElement('div'); c.className = 'fx';
+  var cols = kind === 'bt' ? ['#f6c400', '#ffdf5e', '#f0a500', '#fff2a8', '#fb5f3b'] : kind === 'tc' ? ['#2f9bd9', '#f6c400', '#fb5f3b', '#5ec8ff', '#ffffff'] : ['#b05ad0', '#ff7ad9', '#f6c400', '#c9a2ff', '#ffffff'];
+  for (n = 0; n < (kind === 'bt' ? 140 : 90); n++) { var e = document.createElement('i'); e.style.left = Math.random() * 100 + '%'; e.style.background = cols[n % 5];
+    e.style.animationDuration = 2.2 + Math.random() * 2.6 + 's'; e.style.animationDelay = Math.random() * 1.2 + 's'; c.appendChild(e); }
+  var emo = kind === 'bt' ? ['🧠', '⭐', '💛'] : kind === 'tc' ? ['🎓', '⭐', '📚'] : ['🎁', '✨', '🎀'];
+  for (n = 0; n < 22; n++) { var b = document.createElement('b'); b.textContent = emo[n % 3]; b.style.left = Math.random() * 95 + '%';
+    b.style.animationDuration = 3 + Math.random() * 2.5 + 's'; b.style.animationDelay = Math.random() * 1.5 + 's'; c.appendChild(b); }
+  if (kind !== 'tc') {   // fireworks bursts (Brain Test) / sparkles (Mystery Gift)
+    for (var k = 0; k < (kind === 'bt' ? 4 : 2); k++) {
+      var cx = 15 + Math.random() * 70, cy = 15 + Math.random() * 35;
+      for (n = 0; n < 26; n++) { var sp = document.createElement('i'); sp.className = 'spark'; var a = n / 26 * 6.283, d = 60 + Math.random() * 90;
+        sp.style.left = cx + '%'; sp.style.top = cy + '%'; sp.style.background = cols[n % 5]; sp.style.setProperty('--dx', Math.cos(a) * d + 'px'); sp.style.setProperty('--dy', Math.sin(a) * d + 'px');
+        sp.style.animationDelay = k * 0.35 + 's'; c.appendChild(sp); }
+    }
+  }
+  document.body.appendChild(c); setTimeout(function () { c.remove(); }, 7500);
+}
 function celebrate(j) {
-  var i = j.index, p = S.prizes[i] || {};
-  var c = document.createElement('div'); c.className = 'confetti';
-  var cols = ['#fb5f3b', '#f6c400', '#2f9bd9', '#b05ad0', '#25d366'];
-  for (var n = 0; n < 90; n++) { var e = document.createElement('i'); e.style.left = Math.random() * 100 + '%'; e.style.background = cols[n % 5];
-    e.style.animationDuration = 2 + Math.random() * 2.5 + 's'; e.style.animationDelay = Math.random() * 0.8 + 's'; c.appendChild(e); }
-  document.body.appendChild(c); setTimeout(function () { c.remove(); }, 6000);
+  var i = j.index, p = S.prizes[i] || {}, name = j.spin.prize, kind = kindOf(name);
+  var tag = { bt: S.lang === 'zh' ? '🏆 大奖！' : '🏆 TOP PRIZE!', tc: S.lang === 'zh' ? '🎓 恭喜！' : '🎓 WELL DONE!', mg: S.lang === 'zh' ? '✨ 惊喜！' : '✨ SURPRISE!' }[kind];
   var pop = document.createElement('div'); pop.className = 'pop';
-  pop.innerHTML = '<div class="card done-card"><div class="big">' + (ICON[i] || '🎉') + '</div><div>' + t('won') + '</div><div class="prize">' + esc(pname(i) || j.spin.prize) + '</div>' +
-    (p.worth ? '<div class="badge g">' + t('worth') + ' ' + esc(p.worth) + '</div>' : '') + '<button class="btn pri" id="see" style="width:100%;margin-top:16px">' + t('see') + '</button></div>';
+  var head = kind === 'mg' ? '<div class="gbox" id="gbox">🎁</div>' : '<div class="big">' + (ICON[i] || '🎉') + '</div>';
+  pop.innerHTML = '<div class="card done-card ' + kind + '"><div class="tag">' + tag + '</div><br>' + head +
+    '<div class="' + (kind === 'mg' ? 'reveal' : '') + '" id="rv"><div>' + t('won') + '</div><div class="prize">' + esc(pname(i) || name) + '</div>' +
+    (p.worth ? '<div class="badge g">' + t('worth') + ' ' + esc(p.worth) + '</div>' : '') + '</div>' +
+    '<button class="btn pri" id="see" style="width:100%;margin-top:16px">' + t('see') + '</button></div>';
   document.body.appendChild(pop);
+  if (kind === 'mg') {   // the box shakes, then opens
+    setTimeout(function () { var g = pop.querySelector('#gbox'); if (g) { g.textContent = '🎉'; g.style.animation = 'bounce .8s cubic-bezier(.3,1.6,.5,1) both'; }
+      var rv = pop.querySelector('#rv'); if (rv) rv.classList.add('on'); fx(kind); winFx(kind); }, 1500);
+  } else { fx(kind); winFx(kind); }
   pop.querySelector('#see').onclick = function () { pop.remove(); W.state = ''; show(j); };
 }
 function errOf(j) { if (!j) return t('e_net'); return { phone: t('e_phone'), parent: t('e_parent'), consultant: t('e_consultant'), kids: t('e_kids'), consent: t('e_consent'), spin_off: t('off') }[j.error] || t('e_net'); }
@@ -387,7 +461,10 @@ document.addEventListener('change', function (e) {
   if (el.id === 'consent') S.consent = el.checked;
   else if (el.dataset.c !== undefined) S.kids[+el.dataset.c][el.dataset.k] = el.value;
 });
-document.addEventListener('click', function (e) { if (S.stage === 'wheel' && e.target.closest && e.target.closest('#wheel')) startSpin(); });
+document.addEventListener('click', function (e) {
+  if (e.target.id === 'snd') { e.stopPropagation(); S.sound = !S.sound; try { localStorage.setItem('gma_sound', S.sound ? 'on' : 'off'); } catch (x) {} e.target.textContent = S.sound ? '🔊' : '🔇'; if (S.sound) { audio(); tone(1200, 0, .06, 'square', .06); } return; }
+  if (S.stage === 'wheel' && e.target.closest && e.target.closest('#wheel')) startSpin();
+});
 document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'phone') document.getElementById('go').click(); });
 render();
 apiGet('prizes', function (j) {
