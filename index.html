@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=3">
 <style>
-.poster{display:block;width:100%;max-width:420px;margin:0 auto 14px;border-radius:18px}
+.poster{display:block;width:100%;max-width:460px;margin:0 auto 14px}
 .poster.small{max-width:180px}
 .title{font-family:Fredoka,sans-serif;font-weight:700;font-size:30px;color:#f7941d;text-align:center;margin:2px 0}
 .pz{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:16px;padding:14px;margin:10px 0;font:inherit;cursor:pointer}
@@ -41,17 +41,32 @@
 .pbtn a.w{background:#25d366;border-color:#25d366;color:#fff}
 .bk{background:#e3f4fd;border:2px solid #2f9bd9;border-radius:16px;padding:14px;text-align:center;margin:10px 0}
 .bk .d{font-family:Fredoka,sans-serif;font-size:22px;color:#1d6fa5}
-/* online wheel: only the slices turn; rim, centre gift, pointer and kids stay still */
-.wheel{position:relative;width:100%;max-width:440px;margin:0 auto;aspect-ratio:760/1021;user-select:none;-webkit-user-select:none}
+/* online wheel: only the slices turn; rim, centre gift, pointer and kids stay still (poster.webp is 654×1010, transparent) */
+.wheel{position:relative;width:min(100%,max(320px,calc((100svh - 230px)*654/1010)));margin:0 auto;aspect-ratio:654/1010;user-select:none;-webkit-user-select:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .wheel img{position:absolute;display:block;pointer-events:none}
-.wheel .bg{inset:0;width:100%;height:100%;border-radius:18px}
-.wheel .disk{left:21.184%;top:20.666%;width:56.053%;will-change:transform}
-.wheel .ring{position:absolute;left:21.184%;top:20.666%;width:56.053%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 2px #f6c400;pointer-events:none}
-.wheel .hub{left:41.184%;top:35.553%;width:16.053%;cursor:pointer;pointer-events:auto}
-.wheel .ptr{left:44.737%;top:17.434%;width:10%;transform-origin:50% 15%;transition:transform .08s}
+.wheel .bg{inset:0;width:100%;height:100%}
+.wheel .disk{left:16.820%;top:20.495%;width:65.138%;will-change:transform}
+.wheel .ring{position:absolute;left:16.820%;top:20.495%;width:65.138%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 2px #f6c400;pointer-events:none}
+.wheel .hub{left:40.061%;top:35.545%;width:18.654%}
+.wheel .ptr{left:44.190%;top:17.228%;width:11.621%;transform-origin:50% 15%;transition:transform .08s}
 .wheel .ptr.tick{transform:rotate(-14deg)}
 .wheel .hub.ready{animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
+.poster{background:none}
+.spinstage .head{margin-bottom:4px}
+.spinstage .ctrl{max-width:440px;margin:0 auto}
+@media(max-width:859px){.spinstage .spinbtn{position:sticky;bottom:14px;z-index:5}}
+@media(max-width:600px){.spinstage .wheel{width:calc(100% + 24px);margin:0 -12px}.spinstage .head h2{font-size:22px}}
+@media(min-width:860px){
+  main.wide{max-width:1100px}
+  .spinstage{display:grid;grid-template-columns:auto minmax(300px,380px);grid-template-areas:"wheel head" "wheel btn" "wheel ctrl";grid-template-rows:1fr auto 1fr;column-gap:40px;justify-content:center}
+  .spinstage .wheel{grid-area:wheel;width:max(420px,min(640px,calc((100svh - 140px)*654/1010)))}
+  .spinstage .head{grid-area:head;align-self:end;text-align:left}
+  .spinstage .ctrl{grid-area:ctrl;align-self:start;margin:0}
+  .spinstage .spinbtn{grid-area:btn;font-size:30px;padding:20px;margin:16px 0 4px}
+  .spinstage .fair{text-align:left;margin-left:0}
+  .spinstage .ctrl .hint{text-align:left!important}
+}
 .spinbtn{display:block;width:100%;max-width:440px;margin:14px auto 6px;border:0;border-radius:999px;padding:16px;font:inherit;font-family:Fredoka,sans-serif;font-size:26px;font-weight:700;color:#fff;
   background:linear-gradient(180deg,#ff7a3d,#f0431c);box-shadow:0 6px 0 #b8300f,0 10px 22px rgba(240,67,28,.35);cursor:pointer;letter-spacing:.5px}
 .spinbtn:active{transform:translateY(3px);box-shadow:0 3px 0 #b8300f}
@@ -135,13 +150,13 @@ function render() {
   document.getElementById('hdr').innerHTML = headerHtml(t('sub'));
   [].forEach.call(document.querySelectorAll('.lang button'), function (b) { b.classList.toggle('on', b.dataset.lang === S.lang); });
   var h = '';
-  if (!S.enabled) h = '<img class="poster" src="spin-wheel.jpg" alt="Spin & Win"><div class="note">' + t('off') + '</div>';
+  if (!S.enabled) h = '<img class="poster" src="poster.webp" alt="Spin & Win"><div class="note">' + t('off') + '</div>';
   else if (S.stage === 'phone') {
-    h = '<img class="poster" src="spin-wheel.jpg" alt="Lucky Draw Spin Wheel"><p class="hint" style="text-align:center;font-size:15px"><b>' + t('intro') + '</b></p>' +
+    h = '<img class="poster" src="poster.webp" alt="Lucky Draw Spin Wheel"><p class="hint" style="text-align:center;font-size:15px"><b>' + t('intro') + '</b></p>' +
       '<div class="card"><label class="f">' + t('phone') + '</label><input type="tel" id="phone" inputmode="tel" autocomplete="tel" placeholder="' + t('phone_ph') + '" value="' + esc(S.phone) + '">' +
       (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') + '<button class="btn pri" id="go" style="width:100%;margin-top:12px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? t('busy') : t('cont')) + '</button></div>';
   } else if (S.stage === 'form') {
-    h = '<img class="poster small" src="spin-wheel.jpg" alt=""><div class="head"><h2>' + t('h_form') + '</h2></div><div class="card">' +
+    h = '<img class="poster small" src="poster.webp" alt=""><div class="head"><h2>' + t('h_form') + '</h2></div><div class="card">' +
       '<label class="f">' + t('parent') + ' *</label><input type="text" id="parent" autocomplete="name" value="' + esc(S.parent) + '"' + bad(!S.parent.trim()) + '>' +
       '<label class="f">' + t('phone') + '</label><input type="tel" value="' + esc(showPhone(S.phone)) + '" disabled></div>';
     S.kids.forEach(function (c, i) {
@@ -155,12 +170,12 @@ function render() {
       (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') +
       '<button class="btn pri" id="reg" style="width:100%;margin-top:14px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? t('busy') : t('register')) + '</button>';
   } else if (S.stage === 'wheel') {
-    h = '<div class="head"><h2>' + t('h_ready') + '</h2><p>' + t('ready_p') + '</p></div>' +
-      '<div class="wheel" id="wheel"><img class="bg" src="spin-wheel.jpg" alt="Lucky Draw Spin Wheel"><img class="disk" id="disk" src="wheel-disk.png" alt="" style="transform:rotate(' + W.a + 'deg)">' +
+    h = '<div class="spinstage"><div class="head"><h2>' + t('h_ready') + '</h2><p>' + t('ready_p') + '</p></div>' +
+      '<div class="wheel" id="wheel"><img class="bg" src="poster.webp" alt="Lucky Draw Spin Wheel"><img class="disk" id="disk" src="wheel-disk.webp" alt="" style="transform:rotate(' + W.a + 'deg)">' +
       '<div class="ring"></div><img class="hub' + (W.state ? '' : ' ready') + '" id="hub" src="wheel-hub.png" alt=""><img class="ptr" id="ptr" src="wheel-pointer.png" alt=""></div>' +
-      '<button class="spinbtn" id="spin"' + (W.state ? ' disabled' : '') + '>' + (W.state ? t('spinning') : t('spin')) + '</button>' +
+      '<button class="spinbtn" id="spin"' + (W.state ? ' disabled' : '') + '>' + (W.state ? t('spinning') : t('spin')) + '</button><div class="ctrl">' +
       '<p class="fair">🔒 ' + t('fair') + '</p>' + (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') +
-      '<p class="hint" style="text-align:center">' + t('ref') + ' ' + esc(S.ev.ref) + '</p>';
+      '<p class="hint" style="text-align:center">' + t('ref') + ' ' + esc(S.ev.ref) + '</p></div></div>';
   } else if (S.stage === 'done') {
     var sp = S.ev.spin, i = S.ev.index;
     h = '<div class="card done-card">' + (S.ev.already ? '<p class="hint">' + t('already') + '</p>' : '') +
@@ -175,6 +190,7 @@ function render() {
     h += '<button class="btn sec2" id="other" style="width:100%;margin-top:12px">' + t('other') + '</button>';
   }
   app.innerHTML = h;
+  app.classList.toggle('wide', S.stage === 'wheel');
 }
 function dLabel(d) {
   var p = d.split('-'), wd = weekday(d);
@@ -272,7 +288,7 @@ function startSpin() {
   W.state = 'spin'; S.err = ''; render();
   var speed = 0, last = performance.now(), res = null, landing = null;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, VMAX = 900;
-  var wh = document.getElementById('wheel'); if (wh && wh.scrollIntoView) wh.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  var wh = document.getElementById('wheel'); if (wh && wh.scrollIntoView && window.innerWidth < 860) wh.scrollIntoView({ behavior: 'smooth', block: 'center' });
   function frame(now) {
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!landing) {
@@ -366,7 +382,7 @@ document.addEventListener('change', function (e) {
   if (el.id === 'consent') S.consent = el.checked;
   else if (el.dataset.c !== undefined) S.kids[+el.dataset.c][el.dataset.k] = el.value;
 });
-document.addEventListener('click', function (e) { if (e.target.id === 'hub' && S.stage === 'wheel') startSpin(); });
+document.addEventListener('click', function (e) { if (S.stage === 'wheel' && e.target.closest && e.target.closest('#wheel')) startSpin(); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'phone') document.getElementById('go').click(); });
 render();
 apiGet('prizes', function (j) {
