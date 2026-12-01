@@ -206,8 +206,7 @@ function render() {
       '<img class="ring" src="w2-ring.webp" alt=""><img class="hub' + (W.state ? '' : ' ready') + '" id="hub" src="w2-hub.webp" alt=""><img class="front" src="w2-front.webp" alt=""><img class="ptr" id="ptr" src="w2-ptr.webp" alt="">' +
       '<button class="snd" id="snd" aria-label="sound">' + (S.sound ? '🔊' : '🔇') + '</button></div>' +
       '<button class="spinbtn" id="spin"' + (W.state ? ' disabled' : '') + '>' + (W.state ? t('spinning') : t('spin')) + '</button><div class="ctrl">' +
-      '<p class="fair">🔒 ' + fairText() + '</p>' + (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') +
-      '<p class="hint" style="text-align:center">' + t('ref') + ' ' + esc(S.ev.ref) + '</p></div></div>';
+      (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') + '</div></div>';
   } else if (S.stage === 'done') {
     var sp = S.ev.spin, i = S.ev.index;
     h = '<div class="card done-card">' + (S.ev.already ? '<p class="hint">' + t('already') + '</p>' : '') +
