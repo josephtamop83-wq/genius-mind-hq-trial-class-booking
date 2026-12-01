@@ -13,7 +13,7 @@ ok(sl.slots.some(s => s.d === '2026-12-10') && sl.slots.some(s => s.d === '2026-
 function winner(ph, nk, prize) {
   const kids = Array.from({ length: nk }, (_, i) => ({ name: 'ZZ TEST ' + ph + '-' + i, gender: 'F', age: 7 }));
   const r = call({ action: 'event_register', phone: ph, parent: 'ZZ TEST ' + ph, kids, consent: true });
-  call({ action: 'event_pick', phone: ph, ref: r.ref, prize }); return r.ref;
+  call({ action: 'staff_set_prize', pin: 'test-staff', ref: r.ref, prize }); return r.ref;
 }
 const A = winner('0131000001', 2, 0), B = winner('0131000002', 1, 0), C = winner('0131000003', 1, 1), D = winner('0131000004', 1, 2);
 ok(call({ action: 'prize_book', phone: '0131000004', ref: D, date: '2026-12-08', time: '09:00' }).error === 'not_trial', 'mystery gift cannot book');

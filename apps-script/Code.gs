@@ -97,7 +97,7 @@ function doPost(e) {
 
 function route_(b) {
   var a = b.action || 'book';
-  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_, paid_book: paidBook_, event_register: eventRegister_, event_pick: eventPick_, prize_book: prizeBook_ };
+  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_, paid_book: paidBook_, event_register: eventRegister_, event_spin: eventSpin_, prize_book: prizeBook_ };
   if (parent[a]) return withLock_(function () { return parent[a](b); });
   var staff = {
     staff_check: function () { return { ok: true }; },
@@ -715,8 +715,8 @@ function eventRegister_(b) {   // step 1: details before going to the physical w
 }
 function setPrize_(r, idx, by) {
   var p = prizeList_()[idx]; if (!p) return { ok: false, error: 'bad_prize' };
-  var exp = p.days > 0 ? Utilities.formatDate(new Date(Date.now() + p.days * 86400000), TZ, 'yyyy-MM-dd') : '';
-  if (exp && /trial|brain/i.test(p.en) && exp < prizeCfg_().to) exp = prizeCfg_().to;   // valid until the last bookable date
+  var days = Math.min(p.days, PRIZE_MAX_DAYS);   // prize valid for 'Valid days' (at most 60) from the spin
+  var exp = days > 0 ? Utilities.formatDate(new Date(Date.now() + days * 86400000), TZ, 'yyyy-MM-dd') : '';
   var code = String(r.Code || '') || 'P' + Math.random().toString(36).slice(2, 8).toUpperCase();
   setCells_('Spins', r._row, { Prize: p.en, Status: 'Won', Expires: exp, Code: code });
   log_(by, 'prize', String(r.Ref), p.en);
@@ -724,7 +724,28 @@ function setPrize_(r, idx, by) {
   var row = eventFind_(String(r.Phone)) || r;
   var o = eventOut_(row); o.ok = true; return o;
 }
-function eventPick_(b) {   // step 2: parent taps the prize the wheel landed on – only once
+// The online wheel: 8 equal slices, clockwise from the top (same order as the poster).
+// The server picks the slice (1 in 8 each, from a secure random UUID), saves the prize, and only then
+// tells the page where to stop – so the result cannot be changed on the phone and is the same if reloaded.
+var WHEEL = ['Brain Test Analysis', '90-Minute Trial Class', 'Brain Test Analysis', '90-Minute Trial Class',
+  'Mystery Gift', '90-Minute Trial Class', 'Brain Test Analysis', 'Mystery Gift'];
+var PRIZE_MAX_DAYS = 60;
+function fairSlice_() {   // uniform 0..7: 32 random bits of a v4 UUID, and 8 divides 2^32 exactly
+  return parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % WHEEL.length;
+}
+function eventSpin_(b) {
+  if (setting_('SPIN_ENABLED', 'yes') !== 'yes') return { ok: false, error: 'spin_off' };
+  var phone = normPhone_(b.phone), r = eventFind_(phone);
+  if (!r || String(r.Ref) !== String(b.ref || '')) return { ok: false, error: 'notfound' };
+  if (r.Prize) { var o = eventOut_(r); o.ok = true; o.already = true; return o; }   // one spin per parent
+  var slice = fairSlice_(), idx = indexOf_(WHEEL[slice]);
+  if (idx < 0) return { ok: false, error: 'no_prizes' };
+  log_('parent', 'spin', String(r.Ref), 'slice ' + (slice + 1) + ' of 8: ' + WHEEL[slice]);
+  var out = setPrize_(r, idx, 'parent');
+  out.slice = slice;
+  return out;
+}
+function eventPick_(b) {   // old self-reported pick (physical wheel) – no longer routed for parents
   var phone = normPhone_(b.phone), r = eventFind_(phone);
   if (!r || String(r.Ref) !== String(b.ref || '')) return { ok: false, error: 'notfound' };
   if (r.Prize) { var o = eventOut_(r); o.ok = true; o.already = true; return o; }

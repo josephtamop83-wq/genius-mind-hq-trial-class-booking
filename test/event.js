@@ -13,11 +13,18 @@ let r = call({ action: 'event_register', phone: '012-345 6789', parent: 'ZZ TEST
 ok(r.ok && /^SW\d{6}-001$/.test(r.ref) && r.index === -1 && r.spin.status === 'Registered', 'registered ' + r.ref);
 let r2 = call({ action: 'event_register', phone: '0123456789', parent: 'Other', kids, consent: true });
 ok(r2.already && r2.ref === r.ref && r2.parent.indexOf('***') > 0, 'one per phone, masked name');
-ok(call({ action: 'event_pick', phone: '0123456789', ref: 'SW000000-001', prize: 0 }).error === 'notfound', 'wrong ref');
-let p = call({ action: 'event_pick', phone: '0123456789', ref: r.ref, prize: 1 });
-ok(p.ok && p.index === 1 && p.spin.prize === '90-Minute Trial Class' && p.spin.code && p.spin.expires, 'pick trial class ' + p.spin.code + ' ' + p.spin.expires);
-let p2 = call({ action: 'event_pick', phone: '0123456789', ref: r.ref, prize: 0 });
-ok(p2.already && p2.spin.prize === '90-Minute Trial Class', 'cannot pick twice');
+ok(call({ action: 'event_pick', phone: '0123456789', ref: r.ref, prize: 0 }).error === 'unknown', 'parents can no longer choose their own prize');
+ok(call({ action: 'event_spin', phone: '0123456789', ref: 'SW000000-001' }).error === 'notfound', 'wrong ref');
+let p = call({ action: 'event_spin', phone: '0123456789', ref: r.ref });
+const WH = ['Brain Test Analysis', '90-Minute Trial Class', 'Brain Test Analysis', '90-Minute Trial Class', 'Mystery Gift', '90-Minute Trial Class', 'Brain Test Analysis', 'Mystery Gift'];
+ok(p.ok && p.slice >= 0 && p.slice < 8 && p.spin.prize === WH[p.slice] && p.spin.code, 'spin: slice ' + p.slice + ' = ' + p.spin.prize + ' ' + p.spin.code);
+const days = p.spin.expires ? Math.round((new Date(p.spin.expires) - new Date(new Date().toISOString().slice(0, 10))) / 864e5) : 0;
+ok(p.spin.prize === 'Mystery Gift' ? p.spin.expires === '' : days >= 59 && days <= 60, 'valid 60 days: ' + p.spin.expires);
+let p2 = call({ action: 'event_spin', phone: '0123456789', ref: r.ref });
+ok(p2.already && p2.spin.prize === p.spin.prize && p2.spin.code === p.spin.code, 'only one spin per parent');
+// fairness: 8000 spins, each slice close to 1/8
+const cnt = Array(8).fill(0); for (let i = 0; i < 8000; i++) cnt[ctx.fairSlice_()]++;
+ok(cnt.every(c => c > 850 && c < 1150), 'fair slices (8000 spins): ' + cnt.join(' '));
 const S = 'test-staff';
 let L = call({ action: 'staff_spins', pin: 'test-view' });
 ok(L.ok && !L.canEdit && L.spins[0].phone === '60123456789', 'view pin can list');

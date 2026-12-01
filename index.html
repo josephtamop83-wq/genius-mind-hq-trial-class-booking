@@ -41,6 +41,28 @@
 .pbtn a.w{background:#25d366;border-color:#25d366;color:#fff}
 .bk{background:#e3f4fd;border:2px solid #2f9bd9;border-radius:16px;padding:14px;text-align:center;margin:10px 0}
 .bk .d{font-family:Fredoka,sans-serif;font-size:22px;color:#1d6fa5}
+/* online wheel: only the slices turn; rim, centre gift, pointer and kids stay still */
+.wheel{position:relative;width:100%;max-width:440px;margin:0 auto;aspect-ratio:760/1021;user-select:none;-webkit-user-select:none}
+.wheel img{position:absolute;display:block;pointer-events:none}
+.wheel .bg{inset:0;width:100%;height:100%;border-radius:18px}
+.wheel .disk{left:21.184%;top:20.666%;width:56.053%;will-change:transform}
+.wheel .ring{position:absolute;left:21.184%;top:20.666%;width:56.053%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 2px #f6c400;pointer-events:none}
+.wheel .hub{left:41.184%;top:35.553%;width:16.053%;cursor:pointer;pointer-events:auto}
+.wheel .ptr{left:44.737%;top:17.434%;width:10%;transform-origin:50% 15%;transition:transform .08s}
+.wheel .ptr.tick{transform:rotate(-14deg)}
+.wheel .hub.ready{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.spinbtn{display:block;width:100%;max-width:440px;margin:14px auto 6px;border:0;border-radius:999px;padding:16px;font:inherit;font-family:Fredoka,sans-serif;font-size:26px;font-weight:700;color:#fff;
+  background:linear-gradient(180deg,#ff7a3d,#f0431c);box-shadow:0 6px 0 #b8300f,0 10px 22px rgba(240,67,28,.35);cursor:pointer;letter-spacing:.5px}
+.spinbtn:active{transform:translateY(3px);box-shadow:0 3px 0 #b8300f}
+.spinbtn:disabled{opacity:.75;cursor:default}
+.fair{font-size:12.5px;text-align:center;color:var(--muted);margin:8px auto 0;max-width:420px}
+.pop{position:fixed;inset:0;background:rgba(30,10,50,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;animation:fade .25s}
+.pop .card{max-width:360px;width:100%;text-align:center;animation:popin .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes fade{from{opacity:0}}@keyframes popin{from{transform:scale(.6);opacity:0}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 </style>
 </head>
 <body>
@@ -52,14 +74,14 @@
 var MAX_KIDS = 3, KEY = 'gma_hq_event';
 var ICON = ['🧠', '🎓', '🎁'], CLS = ['bt', 'tc', 'mg'];
 var T = {
- en: { sub: 'Lucky Draw · Spin & Win', intro: 'Fill in your details first, then spin the wheel at our booth!',
+ en: { sub: 'Lucky Draw · Spin & Win', intro: 'Fill in your details, then spin the wheel! One spin per family.',
   phone: 'Mobile number', phone_ph: 'e.g. 012-3456789', cont: 'Continue', busy: 'Please wait…',
   h_form: 'Your details', parent: 'Parent name', child: 'Child', cname: "Child's name", gender: 'Gender', male: 'Male', female: 'Female',
   age: 'Age', choose: 'Choose…', add: '+ Add another child', remove: 'Remove', register: 'Register & get my spin',
   consent: 'I agree that Genius Mind Academy may collect and use my details for this lucky draw and to contact me about my prize (PDPA).',
   e_phone: 'Please enter a valid Malaysian mobile number.', e_parent: 'Please enter the parent name.', e_kids: "Please fill in each child's name, gender and age (3–15).",
   e_consent: 'Please tick the consent box.', e_net: 'Could not connect. Please check your internet and try again.', off: 'Spin & Win is not open right now.',
-  h_ready: 'You are registered! 🎉', ready_p: 'Now spin the wheel at our booth. After it stops, tap the prize it landed on:',
+  h_ready: 'You are registered! 🎉', ready_p: 'Each family can spin once. Your children share the same prize.', spin: 'SPIN!', spinning: 'Spinning…', see: 'See my prize', fair: 'Fair draw: every one of the 8 slices has the same chance (1 in 8). The result is decided by our system and saved before the wheel stops.',
   tap_again: 'Tap again to confirm', worth: 'Worth', only_once: 'You can only choose once, so please choose carefully.',
   won: 'Congratulations! You won', code: 'Prize code', exp: 'Valid until', show: 'Show this screen to our teacher.',
   next0: 'Our teacher will WhatsApp you to arrange the Brain Test Analysis.', next1: 'Register your 90-minute Trial Class now:',
@@ -76,14 +98,14 @@ var T = {
   e_closed: 'That date is not available. Please pick another one.', e_limit: 'You have used all your date changes. Please WhatsApp us.',
   e_lock: 'Your class is less than 24 hours away, so the date can no longer be changed online.', booked_ok: 'Booked! See you then 🎉',
   days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] },
- zh: { sub: '幸运转盘 Spin & Win', intro: '请先填写资料，然后到我们的摊位转转盘！',
+ zh: { sub: '幸运转盘 Spin & Win', intro: '先填写资料，就可以转转盘！每个家庭可以转一次。',
   phone: '手机号码', phone_ph: '例如 012-3456789', cont: '继续', busy: '请稍候…',
   h_form: '填写资料', parent: '家长姓名', child: '孩子', cname: '孩子姓名', gender: '性别', male: '男', female: '女',
   age: '年龄', choose: '请选择…', add: '+ 添加孩子', remove: '删除', register: '登记，领取转盘机会',
   consent: '我同意 Genius Mind Academy 为这次抽奖及联络我领奖而收集和使用我的资料（PDPA）。',
   e_phone: '请输入有效的马来西亚手机号码。', e_parent: '请输入家长姓名。', e_kids: '请填写每位孩子的姓名、性别和年龄（3–15 岁）。',
   e_consent: '请勾选同意。', e_net: '无法连接，请检查网络后再试。', off: 'Spin & Win 目前没有开放。',
-  h_ready: '登记成功！🎉', ready_p: '现在请到摊位转转盘。转盘停下后，请点你转到的奖品：',
+  h_ready: '登记成功！🎉', ready_p: '每个家庭可以转一次，孩子们共享同一个奖品。', spin: '开始转！', spinning: '转动中…', see: '查看我的奖品', fair: '公平抽奖：8 格的机会完全一样（每格 1/8）。结果由系统随机决定，并在转盘停下前已经记录。',
   tap_again: '再按一次确认', worth: '价值', only_once: '只能选一次，请看清楚再按。',
   won: '恭喜您获得', code: '奖品编号', exp: '有效期至', show: '请把这个画面给老师看。',
   next0: '老师会 WhatsApp 联络您，安排脑测分析。', next1: '现在就登记您的 90 分钟试课：',
@@ -132,13 +154,13 @@ function render() {
       '<label class="check"><input type="checkbox" id="consent"' + (S.consent ? ' checked' : '') + '><span>' + t('consent') + '</span></label>' +
       (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') +
       '<button class="btn pri" id="reg" style="width:100%;margin-top:14px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? t('busy') : t('register')) + '</button>';
-  } else if (S.stage === 'pick') {
-    h = '<div class="card done-card"><div class="tick">✓</div><h2>' + t('h_ready') + '</h2><div class="ref">' + t('ref') + ' ' + esc(S.ev.ref) + '</div><p><b>' + t('ready_p') + '</b></p></div>';
-    S.prizes.forEach(function (p, i) {
-      h += '<button class="pz ' + (CLS[i] || '') + (S.sure === i ? ' sure' : '') + '" data-pick="' + i + '"' + (S.busy ? ' disabled' : '') + '><span class="em">' + (ICON[i] || '🎉') + '</span><span><b>' + esc(pname(i)) + '</b>' +
-        (p.worth ? '<small>' + t('worth') + ' ' + esc(p.worth) + '</small>' : '') + (S.sure === i ? '<div style="color:var(--brand);font-weight:800;margin-top:4px">👉 ' + t('tap_again') + '</div>' : '') + '</span></button>';
-    });
-    h += '<p class="hint" style="text-align:center">' + t('only_once') + '</p>' + (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '');
+  } else if (S.stage === 'wheel') {
+    h = '<div class="head"><h2>' + t('h_ready') + '</h2><p>' + t('ready_p') + '</p></div>' +
+      '<div class="wheel" id="wheel"><img class="bg" src="spin-wheel.jpg" alt="Lucky Draw Spin Wheel"><img class="disk" id="disk" src="wheel-disk.png" alt="" style="transform:rotate(' + W.a + 'deg)">' +
+      '<div class="ring"></div><img class="hub' + (W.state ? '' : ' ready') + '" id="hub" src="wheel-hub.png" alt=""><img class="ptr" id="ptr" src="wheel-pointer.png" alt=""></div>' +
+      '<button class="spinbtn" id="spin"' + (W.state ? ' disabled' : '') + '>' + (W.state ? t('spinning') : t('spin')) + '</button>' +
+      '<p class="fair">🔒 ' + t('fair') + '</p>' + (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') +
+      '<p class="hint" style="text-align:center">' + t('ref') + ' ' + esc(S.ev.ref) + '</p>';
   } else if (S.stage === 'done') {
     var sp = S.ev.spin, i = S.ev.index;
     h = '<div class="card done-card">' + (S.ev.already ? '<p class="hint">' + t('already') + '</p>' : '') +
@@ -235,9 +257,58 @@ function trialHtml() {
 function loadSlots() {
   apiGet('prize_slots' + (isBrainK() ? '&kind=brain' : ''), function (j) { S.slots = j && j.ok ? j.slots : []; S.slotInfo = j && j.ok ? j : null; render(); });
 }
-function show(j) { S.ev = j; S.sure = -1; S.stage = j.spin && j.spin.prize ? 'done' : 'pick'; save(); S.err = ''; S.sel = ''; S.slotErr = ''; S.changing = false; S.okMsg = false;
+function show(j) { S.ev = j; S.sure = -1; S.stage = j.spin && j.spin.prize ? 'done' : 'wheel'; save(); S.err = ''; S.sel = ''; S.slotErr = ''; S.changing = false; S.okMsg = false;
   if (S.stage === 'done' && (j.index === 1 || j.index === 0) && !j.booking) { S.slots = null; S.cm = ''; S.cd = ''; loadSlots(); }
   render(); window.scrollTo(0, 0); }
+var W = { a: 0, state: '', raf: 0 };   // wheel angle (deg, clockwise), state: '' | 'spin' | 'stop'
+function setAngle(a) {
+  var d = document.getElementById('disk'); if (d) d.style.transform = 'rotate(' + a + 'deg)';
+  var k = Math.floor((a + 22.5) / 45);   // pointer ticks each time a slice edge passes
+  if (k !== W.k) { W.k = k; var p = document.getElementById('ptr'); if (p) { p.classList.add('tick'); clearTimeout(W.tt); W.tt = setTimeout(function () { p.classList.remove('tick'); }, 70); } }
+  W.a = a;
+}
+function startSpin() {
+  if (W.state) return;
+  W.state = 'spin'; S.err = ''; render();
+  var speed = 0, last = performance.now(), res = null, landing = null;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, VMAX = 720;
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!landing) {
+      speed = Math.min(VMAX, speed + 900 * dt);   // speed up while the server draws the prize
+      setAngle(W.a + speed * dt);
+      if (res && speed >= VMAX) {
+        if (!res.ok) { W.state = ''; S.err = errOf(res.j); render(); return; }
+        var target = (360 - res.slice * 45 + (Math.random() * 32 - 16)) % 360;   // land inside the drawn slice
+        var turns = reduce ? 2 : 4, dist = turns * 360 + ((target - W.a % 360) + 720) % 360;
+        landing = { a0: W.a, d: dist, t0: now, T: 3 * dist / VMAX * 1000 };   // cubic ease-out, same start speed
+      }
+    } else {
+      var x = Math.min(1, (now - landing.t0) / landing.T);
+      setAngle(landing.a0 + landing.d * (1 - Math.pow(1 - x, 3)));
+      if (x >= 1) { W.state = 'stop'; setTimeout(function () { celebrate(res.j); }, 500); return; }
+    }
+    W.raf = requestAnimationFrame(frame);
+  }
+  W.raf = requestAnimationFrame(frame);
+  api({ action: 'event_spin', phone: S.phone, ref: S.ev.ref }, function (j) {
+    if (j && j.ok && j.already) { cancelAnimationFrame(W.raf); W.state = ''; show(j); return; }
+    res = j && j.ok && j.slice >= 0 ? { ok: true, slice: j.slice, j: j } : { ok: false, j: j };
+  });
+}
+function celebrate(j) {
+  var i = j.index, p = S.prizes[i] || {};
+  var c = document.createElement('div'); c.className = 'confetti';
+  var cols = ['#fb5f3b', '#f6c400', '#2f9bd9', '#b05ad0', '#25d366'];
+  for (var n = 0; n < 90; n++) { var e = document.createElement('i'); e.style.left = Math.random() * 100 + '%'; e.style.background = cols[n % 5];
+    e.style.animationDuration = 2 + Math.random() * 2.5 + 's'; e.style.animationDelay = Math.random() * 0.8 + 's'; c.appendChild(e); }
+  document.body.appendChild(c); setTimeout(function () { c.remove(); }, 6000);
+  var pop = document.createElement('div'); pop.className = 'pop';
+  pop.innerHTML = '<div class="card done-card"><div class="big">' + (ICON[i] || '🎉') + '</div><div>' + t('won') + '</div><div class="prize">' + esc(pname(i) || j.spin.prize) + '</div>' +
+    (p.worth ? '<div class="badge g">' + t('worth') + ' ' + esc(p.worth) + '</div>' : '') + '<button class="btn pri" id="see" style="width:100%;margin-top:16px">' + t('see') + '</button></div>';
+  document.body.appendChild(pop);
+  pop.querySelector('#see').onclick = function () { pop.remove(); W.state = ''; show(j); };
+}
 function errOf(j) { if (!j) return t('e_net'); return { phone: t('e_phone'), parent: t('e_parent'), kids: t('e_kids'), consent: t('e_consent'), spin_off: t('off') }[j.error] || t('e_net'); }
 function lookup(ph, quiet) {
   S.busy = true; if (!quiet) render();
@@ -282,14 +353,7 @@ document.addEventListener('click', function (e) {
     });
     return;
   }
-  if (el.dataset.pick !== undefined) {
-    var i = +el.dataset.pick;
-    if (S.sure !== i) { S.sure = i; render(); return; }
-    S.busy = true; render();
-    api({ action: 'event_pick', phone: S.phone, ref: S.ev.ref, prize: i }, function (j) {
-      S.busy = false; if (j && j.ok) show(j); else { S.err = errOf(j); render(); }
-    });
-  }
+  if (el.id === 'spin') { startSpin(); return; }
 });
 document.addEventListener('input', function (e) {
   var el = e.target;
@@ -301,6 +365,7 @@ document.addEventListener('change', function (e) {
   if (el.id === 'consent') S.consent = el.checked;
   else if (el.dataset.c !== undefined) S.kids[+el.dataset.c][el.dataset.k] = el.value;
 });
+document.addEventListener('click', function (e) { if (e.target.id === 'hub' && S.stage === 'wheel') startSpin(); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'phone') document.getElementById('go').click(); });
 render();
 apiGet('prizes', function (j) {

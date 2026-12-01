@@ -32,7 +32,7 @@ const ctx = {
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ setMimeType() { return this; }, t }) },
   DriveApp: { createFolder: n => ({ getId: () => 'FOLDER1', createFile: b => { files.push(b); return { getUrl: () => 'https://drive.google.com/file/d/F' + files.length }; } }),
     getFolderById: id => ctx.DriveApp.createFolder('x') },
-  Utilities: { base64Decode: s => Buffer.from(s, 'base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }),
+  Utilities: { getUuid: () => require('crypto').randomUUID(), base64Decode: s => Buffer.from(s, 'base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }),
     formatDate(d, tz, f) {
     const x = new Date(d.getTime() + 8 * 3600000), p = n => String(n).padStart(2, '0');
     return f.replace('yyyy', x.getUTCFullYear()).replace('MM', p(x.getUTCMonth() + 1)).replace('dd', p(x.getUTCDate())).replace('HH', p(x.getUTCHours())).replace('mm', p(x.getUTCMinutes())).replace('ss', p(x.getUTCSeconds()));
