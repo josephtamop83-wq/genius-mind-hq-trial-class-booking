@@ -49,10 +49,10 @@
 .wheel .glow{left:16.996%;top:20.996%;width:63.574%;aspect-ratio:1;opacity:0;overflow:visible}
 .wheel .glow.on{animation:glow .45s ease-in-out 6 alternate}
 @keyframes glow{from{opacity:0}to{opacity:1}}
-.wheel .ring{left:14.607%;top:19.439%;width:68.351%}
-.wheel .hub{left:37.896%;top:34.624%;width:21.773%}
+.wheel .ring{left:14.240%;top:19.199%;width:69.086%}
+.wheel .hub{left:37.758%;top:34.804%;width:22.508%}
 .wheel .front{left:19.293%;top:55.231%;width:56.362%}
-.wheel .ptr{left:43.408%;top:18.270%;width:11.024%;transform-origin:50% 12%;transition:transform .08s}
+.wheel .ptr{left:45.521%;top:18.300%;width:8.360%;transform-origin:50% 8%;transition:transform .08s}
 .wheel .ptr.tick{transform:rotate(-14deg)}
 .wheel .ptr.win{animation:ptrwin .5s ease-in-out 3}
 @keyframes ptrwin{50%{transform:translateY(-8%) scale(1.15)}}
@@ -201,9 +201,9 @@ function render() {
       '<button class="btn pri" id="reg" style="width:100%;margin-top:14px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? t('busy') : t('register')) + '</button>';
   } else if (S.stage === 'wheel') {
     h = '<div class="spinstage"><div class="head"><h2>' + t('h_ready') + '</h2><p>' + t('ready_p') + '</p></div>' +
-      '<div class="wheel" id="wheel"><img class="bg" src="poster2.webp" alt="Lucky Draw Spin Wheel"><img class="disk" id="disk" src="w2-disk.webp" alt="" style="transform:rotate(' + W.a + 'deg)">' +
+      '<div class="wheel" id="wheel"><img class="bg" src="poster2.webp" alt="Lucky Draw Spin Wheel"><img class="disk" id="disk" src="w3-disk.webp" alt="" style="transform:rotate(' + W.a + 'deg)">' +
       '<svg class="glow" id="glow" viewBox="-100 -100 200 200"><path d="M0 0 L' + (-100 * Math.sin(Math.PI / 8)).toFixed(2) + ' ' + (-100 * Math.cos(Math.PI / 8)).toFixed(2) + ' A100 100 0 0 1 ' + (100 * Math.sin(Math.PI / 8)).toFixed(2) + ' ' + (-100 * Math.cos(Math.PI / 8)).toFixed(2) + ' Z" fill="rgba(255,255,255,.55)" stroke="#fff" stroke-width="3"/></svg>' +
-      '<img class="ring" src="w2-ring.webp" alt=""><img class="hub' + (W.state ? '' : ' ready') + '" id="hub" src="w2-hub.webp" alt=""><img class="front" src="w2-front.webp" alt=""><img class="ptr" id="ptr" src="w2-ptr.webp" alt="">' +
+      '<img class="ring" src="w3-ring.webp" alt=""><img class="hub' + (W.state ? '' : ' ready') + '" id="hub" src="w3-hub.webp" alt=""><img class="front" src="w3-front.webp" alt=""><img class="ptr" id="ptr" src="w3-ptr.webp" alt="">' +
       '<button class="snd" id="snd" aria-label="sound">' + (S.sound ? '🔊' : '🔇') + '</button></div>' +
       '<button class="spinbtn" id="spin"' + (W.state ? ' disabled' : '') + '>' + (W.state ? t('spinning') : t('spin')) + '</button><div class="ctrl">' +
       (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '') + '</div></div>';
