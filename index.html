@@ -338,23 +338,23 @@ function startSpin() {
   audio();   // sound must start from the tap itself (mobile browsers)
   W.state = 'spin'; S.err = ''; render();
   var speed = 0, last = performance.now(), res = null, landing = null;
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, VMAX = 900;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, VMAX = 1500;
   var wh = document.getElementById('wheel'); if (wh && wh.scrollIntoView && window.innerWidth < 860) wh.scrollIntoView({ behavior: 'smooth', block: 'center' });
   function frame(now) {
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!landing) {
-      speed = Math.min(VMAX, speed + 1400 * dt);   // speed up while the server draws the prize
+      speed = Math.min(VMAX, speed + 3600 * dt);   // speed up while the server draws the prize
       setAngle(W.a + speed * dt);
       if (res && speed >= VMAX) {
         if (!res.ok) { W.state = ''; S.err = errOf(res.j); render(); return; }
         var target = (360 - res.slice * 45 + (Math.random() * 32 - 16)) % 360;   // land inside the drawn slice
-        var turns = reduce ? 1 : 3, dist = turns * 360 + ((target - W.a % 360) + 720) % 360;
+        var turns = reduce ? 1 : 2, dist = turns * 360 + ((target - W.a % 360) + 720) % 360;
         landing = { a0: W.a, d: dist, t0: now, T: 3 * dist / VMAX * 1000 };   // cubic ease-out, same start speed
       }
     } else {
       var x = Math.min(1, (now - landing.t0) / landing.T);
       setAngle(landing.a0 + landing.d * (1 - Math.pow(1 - x, 3)));
-      if (x >= 1) { W.state = 'stop'; landed(res.slice); setTimeout(function () { celebrate(res.j); }, 1400); return; }
+      if (x >= 1) { W.state = 'stop'; landed(res.slice); setTimeout(function () { celebrate(res.j); }, 800); return; }
     }
     W.raf = requestAnimationFrame(frame);
   }
