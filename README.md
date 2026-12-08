@@ -50,6 +50,6 @@
 
 ## MSP Trial Class (all Memoschool branches)
 - `msp.html`: parents choose Online (Zoom) or one of the 32 Memoschool branches, language, package and children, then pay by bank transfer (EVO EDUCATIONS SDN BHD, UOB) and upload the slip. No date picking: the branch contacts the parent after the payment is verified.
-- Uses the existing `apply` action: rows go to the **Registrations** tab (Branch column), slips to the "GMA HQ Trial Class – Bank Slips" Drive folder.
+- Uses `msp_lookup` / `msp_apply`: rows go to their own Google Sheet **GMA MSP Trial Class 2026 · All Branches** (tabs Registrations, Summary, Branches; id in Script Property `MSP_SHEET_ID`), refs `MSPyymmdd-001`, slips to the "GMA MSP Trial Class – Bank Slips" Drive folder. New registrations are emailed to NOTIFY_EMAIL and to the branch's "Notify email" (Branches tab).
 - `msp.html?branch=<slug>` opens with that branch already chosen. `msp-links.html` lists every branch link with a copy button.
 - Branch names, addresses and slugs: `trial.js` (`BRANCHES`, `BRANCH_INFO`), taken from memoschool.com.

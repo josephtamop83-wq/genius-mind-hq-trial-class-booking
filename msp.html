@@ -297,7 +297,7 @@ document.addEventListener('click', function (e) {
   if (el.id === 'go') {
     var ph = normPhone(S.phone); if (!ph) { S.err = t('e_phone'); render(); return; }
     S.err = ''; S.busy = true; render();
-    api({ action: 'lookup', phone: ph }, function (j) {
+    api({ action: 'msp_lookup', phone: ph }, function (j) {
       S.busy = false;
       if (!j || !j.ok) { S.err = errOf(j); render(); return; }
       S.phone = ph; S.info = j;
@@ -315,7 +315,7 @@ document.addEventListener('click', function (e) {
     if (S.stage === 'pay') {
       if (!S.slip) { S.err = t('e_slip'); S.showBad = true; render(); return; }
       S.busy = true; S.err = ''; render();
-      api({ action: 'apply', phone: S.phone, parent: S.parent.trim(), email: S.email.trim(), mode: S.mode, branch: S.mode === 'physical' ? S.branch : '',
+      api({ action: 'msp_apply', phone: S.phone, parent: S.parent.trim(), email: S.email.trim(), mode: S.mode, branch: S.mode === 'physical' ? S.branch : '',
         lang: S.clang, pkg: S.pkg, kids: S.kids.map(function (c) { return { name: c.name.trim(), age: +c.age }; }),
         slip: { name: S.slip.name, type: S.slip.type, data: S.slip.data } }, function (j) {
         S.busy = false;
