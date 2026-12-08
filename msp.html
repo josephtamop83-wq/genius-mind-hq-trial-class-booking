@@ -39,6 +39,14 @@
 .baddr b{color:#1d6fa5}
 .baddr .lk{display:flex;gap:8px;margin-top:8px}
 .baddr .lk a{flex:1;text-align:center;text-decoration:none;border:1.5px solid var(--line);border-radius:10px;padding:7px 4px;font-weight:800;color:var(--ink);background:#fff;font-size:13px}
+.calc{background:linear-gradient(135deg,#fff7f3,#f6f0ff);border:2px solid var(--brand);border-radius:16px;padding:14px 16px;margin:14px 0}
+.calc h3{margin:0 0 8px;font-size:16px}
+.calc .ln{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin:4px 0}
+.calc .ln s{color:var(--muted)}
+.calc .save{color:#2e7d32;font-weight:800}
+.calc .tot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px dashed var(--line);margin-top:8px;padding-top:8px;font-weight:800}
+.calc .tot b{font-size:28px;color:var(--brand);font-family:"Fredoka","Nunito",sans-serif}
+.amt{font-size:30px;font-weight:800;color:var(--brand);font-family:"Fredoka","Nunito",sans-serif}
 .wa{display:block;text-align:center;text-decoration:none;background:#25d366;color:#fff;border-radius:12px;padding:12px;font-weight:800;margin-top:10px}
 </style>
 </head>
@@ -53,7 +61,7 @@
 var T = {
  en: {
   sub: 'MSP Trial Class · All Memoschool branches', hero: 'Book a Memoschool Trial Class', hero_p: 'At any of our {n} Memoschool branches across Malaysia, or online by Zoom.', at_branch: 'Branch',
-  promo: 'Promotion', per_child: 'per child', steps: ['Login', 'Details', 'Payment'],
+  promo: 'Promotion', per_child: 'per child', calc_h: 'Total amount', calc_pick: 'Choose a package to see the total.', calc_was: 'Original price', calc_save: 'You save', calc_tot: 'Total to transfer', amt: 'Amount to transfer', child_n: 'child(ren)', steps: ['Login', 'Details', 'Payment'],
   h_phone: 'Enter your mobile number', p_phone: 'We use it to save your registration and contact you.', phone: 'Mobile number', phone_ph: 'e.g. 012-3456789',
   e_phone: 'Please enter a valid Malaysian mobile number.', checking: 'Checking…', e_net: 'Could not connect. Please check your internet and try again.',
   e_noapi: 'The booking system is not connected yet.',
@@ -76,7 +84,7 @@ var T = {
  },
  zh: {
   sub: 'MSP 试课 · 全马 Memoschool 分行', hero: '预约 Memoschool 试课', hero_p: '全马 {n} 间 Memoschool 分行任选，或 Zoom 网上上课。', at_branch: '分行',
-  promo: '优惠价', per_child: '每位孩子', steps: ['登入', '资料', '付款'],
+  promo: '优惠价', per_child: '每位孩子', calc_h: '总数', calc_pick: '请先选择配套，就会显示总数。', calc_was: '原价', calc_save: '为您节省', calc_tot: '转账总额', amt: '转账金额', child_n: '位孩子', steps: ['登入', '资料', '付款'],
   h_phone: '请输入手机号码', p_phone: '我们用它来保存您的报名并联络您。', phone: '手机号码', phone_ph: '例如 012-3456789',
   e_phone: '请输入有效的马来西亚手机号码。', checking: '查询中…', e_net: '无法连接，请检查网络后再试。',
   e_noapi: '预约系统尚未连接。',
@@ -128,6 +136,16 @@ function bad(b) { return S.showBad && b ? ' class="err"' : ''; }
 function pkgOf(id) { return TRIAL.PACKAGES.filter(function (p) { return p.id === id; })[0]; }
 function modeOf(id) { return TRIAL.MODES.filter(function (m) { return m.id === id; })[0]; }
 function langOf(id) { return TRIAL.LANGS.filter(function (m) { return m.id === id; })[0]; }
+function calcHtml() {   // live total: price x number of children (updates when a child or the package changes)
+  var p = pkgOf(S.pkg), n = S.kids.length;
+  if (!p) return '<div class="calc"><h3>🧮 ' + t('calc_h') + '</h3><div class="small">' + t('calc_pick') + '</div></div>';
+  var was = (p.was || p.price) * n, tot = p.price * n;
+  return '<div class="calc"><h3>🧮 ' + t('calc_h') + '</h3>' +
+    '<div class="ln"><span>' + esc(L(p)) + '</span><span>RM' + p.price + ' × ' + n + ' ' + t('child_n') + '</span></div>' +
+    (p.was ? '<div class="ln"><span>' + t('calc_was') + '</span><s>RM' + p.was + ' × ' + n + ' = RM' + was + '</s></div>' +
+      '<div class="ln save"><span>' + t('calc_save') + '</span><span>RM' + (was - tot) + '</span></div>' : '') +
+    '<div class="tot"><span>' + t('calc_tot') + '</span><b>RM' + tot + '</b></div></div>';
+}
 function total() { var p = pkgOf(S.pkg); return p ? p.price * S.kids.length : 0; }
 function opt(v, label, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; }
 function kidAgeOk(c) { return +c.age >= 2 && +c.age <= 17; }
@@ -172,7 +190,7 @@ function render() {
         '<div class="grid2" style="grid-template-columns:2fr 1fr"><div><label class="f">' + t('cname') + ' *</label><input type="text" data-c="' + i + '" data-k="name" value="' + esc(c.name) + '"' + bad(!c.name.trim()) + '></div>' +
         '<div><label class="f">' + t('age') + ' *</label><input type="number" min="2" max="17" inputmode="numeric" data-c="' + i + '" data-k="age" value="' + esc(c.age) + '"' + bad(!kidAgeOk(c)) + '></div></div></div>';
     });
-    h += '<button class="add" id="addkid"' + (S.kids.length >= TRIAL.MAX_KIDS ? ' disabled' : '') + '>' + t('add') + '</button>' +
+    h += '<button class="add" id="addkid"' + (S.kids.length >= TRIAL.MAX_KIDS ? ' disabled' : '') + '>' + t('add') + '</button>' + calcHtml() +
       '<label class="check"><input type="checkbox" id="consent"' + (S.consent ? ' checked' : '') + '><span>' + t('consent') + '</span></label>' + (S.err ? '<div class="msg">' + esc(S.err) + '</div>' : '');
     bar = { show: true, back: t('back'), next: t('next') };
   } else if (S.stage === 'pay') {
@@ -186,6 +204,7 @@ function render() {
       '<div class="total"><span>' + t('total') + '<br><small class="small">RM' + p.price + ' × ' + S.kids.length + (p.was ? ' · <s>RM' + p.was * S.kids.length + '</s>' : '') + '</small></span><b>RM' + total() + '</b></div></div>' +
       '<div class="card bank"><div class="small">' + t('acct_name') + '</div><div style="font-weight:800">' + esc(TRIAL.BANK.name) + '</div>' +
       '<div class="small" style="margin-top:8px">' + t('bank') + '</div><div style="font-weight:800">' + esc(TRIAL.BANK.bank) + '</div>' +
+      '<div class="small" style="margin-top:8px">' + t('amt') + '</div><div><span class="amt">RM' + total() + '</span><button class="copy" id="copyamt">' + (S.copiedAmt ? t('copied') : t('copy')) + '</button></div>' +
       '<div class="small" style="margin-top:8px">' + t('acct_no') + '</div><div><span class="acct">' + esc(TRIAL.BANK.account) + '</span><button class="copy" id="copy">' + (S.copied ? t('copied') : t('copy')) + '</button></div>' +
       '<p class="small" style="margin:10px 0 0">' + t('ref_tip') + '</p></div>' +
       '<label class="f">' + t('slip') + ' *</label><label class="drop' + (S.showBad && !S.slip ? ' err' : '') + '"><input type="file" id="slip" accept="image/*,application/pdf">' +
@@ -262,6 +281,11 @@ document.addEventListener('click', function (e) {
   if (el.dataset.lang) { S.lang = el.dataset.lang; render(); return; }
   if (el.id === 'addkid') { S.kids.push({ name: '', age: '' }); render(); return; }
   if (el.dataset.rm !== undefined) { S.kids.splice(+el.dataset.rm, 1); render(); return; }
+  if (el.id === 'copyamt') {
+    var d2 = function () { S.copiedAmt = true; render(); setTimeout(function () { S.copiedAmt = false; if (S.stage === 'pay') render(); }, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(String(total())).then(d2, d2); else d2();
+    return;
+  }
   if (el.id === 'copy') {
     var acct = TRIAL.BANK.account.replace(/\D/g, '');
     var done = function () { S.copied = true; render(); setTimeout(function () { S.copied = false; if (S.stage === 'pay') render(); }, 2000); };
