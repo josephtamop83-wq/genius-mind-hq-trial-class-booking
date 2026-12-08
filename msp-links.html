@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MSP Trial Class – booking link for each branch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=3">
+<style>
+.wrap{max-width:720px;margin:0 auto;padding:18px 14px 40px}
+h1{font-family:'Fredoka',sans-serif;font-size:24px;margin:4px 0}
+.lead{color:#666;font-size:14px;margin:0 0 10px}
+h2{font-family:'Fredoka',sans-serif;font-size:18px;color:var(--plum);margin:20px 0 6px}
+.b{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.b .n{font-weight:800}
+.b .a{font-size:12.5px;color:#666;margin:2px 0 8px;line-height:1.4}
+.b .u{display:flex;gap:8px;align-items:center}
+.b input{flex:1;min-width:0;font-size:13px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fafafe}
+.b button,.b a.o{border:1.5px solid var(--brand);color:var(--brand);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;text-decoration:none;white-space:nowrap}
+.b button.ok{background:var(--brand);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🏫 MSP Trial Class · branch links 分行专属链接</h1>
+<p class="lead">Each branch can share its own link: the form opens with that branch already chosen. All registrations go to the same Google Sheet (Registrations tab, Branch column).<br>每间分行可以分享自己的链接，打开时已选好该分行。所有报名都记录在同一个 Google Sheet（Registrations 表，Branch 栏）。</p>
+<div class="b"><div class="n">All branches 全部分行</div><div class="u"><input readonly id="all"><button data-copy="all">Copy 复制</button></div></div>
+<div id="list"></div>
+</div>
+<script src="trial.js?v=3"></script>
+<script>
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var base = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'msp.html';
+document.getElementById('all').value = base;
+var i = 0;
+document.getElementById('list').innerHTML = TRIAL.BRANCHES.map(function (g) {
+  return '<h2>' + esc(g.zh + ' ' + g.state) + ' (' + g.list.length + ')</h2>' + g.list.map(function (b) {
+    var x = TRIAL.BRANCH_INFO[b] || {}, u = base + '?branch=' + x.slug, id = 'u' + (i++);
+    return '<div class="b"><div class="n">Memoschool ' + esc(b) + '</div><div class="a">' + esc(x.addr || '') + '</div>' +
+      '<div class="u"><input readonly id="' + id + '" value="' + esc(u) + '"><button data-copy="' + id + '">Copy 复制</button><a class="o" href="' + esc(u) + '" target="_blank" rel="noopener">Open</a></div></div>';
+  }).join('');
+}).join('');
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-copy]'); if (!b) return;
+  var inp = document.getElementById(b.dataset.copy), done = function () { b.textContent = 'Copied ✓'; b.classList.add('ok'); setTimeout(function () { b.textContent = 'Copy 复制'; b.classList.remove('ok'); }, 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(inp.value).then(done, function () { inp.select(); document.execCommand('copy'); done(); });
+  else { inp.select(); document.execCommand('copy'); done(); }
+});
+</script>
+</body>
+</html>

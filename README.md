@@ -47,3 +47,9 @@
 - 转盘：必须有预约、孩子资料齐全才可以转；每个预约一次；奖品写进 Spins，状态 Won / Used / Expired / No prize，有到期日和奖品编号。
 - 查询手机号时只显示打码的名字，不显示孩子资料（PDPA）。
 - 新预约、改期、取消会发邮件到 NOTIFY_EMAIL（在 Settings 填）。
+
+## MSP Trial Class (all Memoschool branches)
+- `msp.html`: parents choose Online (Zoom) or one of the 32 Memoschool branches, language, package and children, then pay by bank transfer (EVO EDUCATIONS SDN BHD, UOB) and upload the slip. No date picking: the branch contacts the parent after the payment is verified.
+- Uses the existing `apply` action: rows go to the **Registrations** tab (Branch column), slips to the "GMA HQ Trial Class – Bank Slips" Drive folder.
+- `msp.html?branch=<slug>` opens with that branch already chosen. `msp-links.html` lists every branch link with a copy button.
+- Branch names, addresses and slugs: `trial.js` (`BRANCHES`, `BRANCH_INFO`), taken from memoschool.com.
