@@ -97,7 +97,7 @@ function doPost(e) {
 
 function route_(b) {
   var a = b.action || 'book';
-  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_, msp_apply: mspApply_, msp_lookup: mspLookup_, paid_book: paidBook_, event_register: eventRegister_, event_spin: eventSpin_, prize_book: prizeBook_ };
+  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: mspApply_, msp_apply: mspApply_, msp_lookup: mspLookup_, paid_book: paidBook_, event_register: eventRegister_, event_spin: eventSpin_, prize_book: prizeBook_ };
   if (parent[a]) return withLock_(function () { return parent[a](b); });
   var staff = {
     staff_check: function () { return { ok: true }; },
@@ -993,9 +993,12 @@ function mspInit_(ss) {
     '=COUNTIFS(' + R + '$S$2:$S,"Attended")']]);
   su.getRange(3, 1).setFormula('=FILTER(Branches!A2:B,Branches!B2:B<>"")');
   su.getRange(3, 3).setFormula('=ARRAYFORMULA(IF(B3:B="","",COUNTIFS(' + R + '$F$2:$F,B3:B,' + live + ')))');
-  su.getRange(3, 4).setFormula('=ARRAYFORMULA(IF(B3:B="","",SUMIFS(' + R + '$M$2:$M,' + R + '$F$2:$F,B3:B,' + live + ')))');
-  su.getRange(3, 5).setFormula('=ARRAYFORMULA(IF(B3:B="","",SUMIFS(' + R + '$O$2:$O,' + R + '$F$2:$F,B3:B,' + R + '$C$2:$C,"Verified",' + live + ')))');
-  su.getRange(3, 6).setFormula('=ARRAYFORMULA(IF(B3:B="","",SUMIFS(' + R + '$O$2:$O,' + R + '$F$2:$F,B3:B,' + R + '$C$2:$C,"Pending check",' + live + ')))');
+  // SUMIFS does not spread over B3:B inside ARRAYFORMULA, so use SUMIF on joined keys (branch|payment|status)
+  var F = R + '$F$2:$F', C = R + '$C$2:$C', D = R + '$D$2:$D', M = R + '$M$2:$M', O = R + '$O$2:$O';
+  var sumPay = function (p) { return 'SUMIF(' + F + '&"|"&' + C + ',B3:B&"|' + p + '",' + O + ')-SUMIF(' + F + '&"|"&' + C + '&"|"&' + D + ',B3:B&"|' + p + '|Cancelled",' + O + ')'; };
+  su.getRange(3, 4).setFormula('=ARRAYFORMULA(IF(B3:B="","",SUMIF(' + F + ',B3:B,' + M + ')-SUMIF(' + F + '&"|"&' + D + ',B3:B&"|Cancelled",' + M + ')))');
+  su.getRange(3, 5).setFormula('=ARRAYFORMULA(IF(B3:B="","",' + sumPay('Verified') + '))');
+  su.getRange(3, 6).setFormula('=ARRAYFORMULA(IF(B3:B="","",' + sumPay('Pending check') + '))');
   su.getRange(3, 7).setFormula('=ARRAYFORMULA(IF(B3:B="","",COUNTIFS(' + R + '$F$2:$F,B3:B,' + R + '$S$2:$S,"Attended")))');
   try { mspStyle_(ss); } catch (x) { log_('system', 'msp_style', '', String(x)); }
 }
