@@ -1,0 +1,33 @@
+const { ctx, sheets, mails, files, msp, props } = require('./mock');
+const call = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).t);
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
+const slip = { name: 's.jpg', type: 'image/jpeg', data: Buffer.from('fakejpeg').toString('base64') };
+const base = { action: 'msp_apply', phone: '012-3456789', parent: 'ZZ TEST Parent', mode: 'physical', branch: 'Sarawak – Sibu', lang: 'Chinese', pkg: 'memokid',
+  kids: [{ name: 'ZZ Kid A', age: 7 }, { name: 'ZZ Kid B', age: 5 }], slip };
+call({ action: 'staff_settings_save', pin: 'test-staff', settings: { NOTIFY_EMAIL: 'hq@example.com' } });
+const hqRegsBefore = sheets.Registrations ? sheets.Registrations.data.length : 0;
+ctx.setupMsp();
+ok(msp.created === 1 && props.MSP_SHEET_ID === 'MSPSHEET', 'MSP sheet created once');
+ok(Object.keys(msp.sheets).sort().join() === 'Branches,Registrations,Summary', 'tabs: ' + Object.keys(msp.sheets));
+ok(msp.sheets.Branches.data.length === 34, 'Branches seeded with 32 + online: ' + (msp.sheets.Branches.data.length - 1));
+ok(/^=FILTER/.test(msp.sheets.Summary.data[2][0]) && /COUNTIFS/.test(msp.sheets.Summary.data[1][2]), 'Summary formulas');
+// branch notify email
+const B = msp.sheets.Branches, bi = B.data.findIndex(r => r[1] === 'Sarawak – Sibu'); B.data[bi][3] = 'Ms Lee'; B.data[bi][5] = 'sibu@example.com';
+let r = call(base);
+ok(r.ok && /^MSP\d{6}-001$/.test(r.ref) && r.amount === 78, 'apply ' + r.ref + ' RM' + r.amount);
+const H = msp.sheets.Registrations.data[0], row = msp.sheets.Registrations.data[1], g = k => row[H.indexOf(k)];
+ok(g('Branch') === 'Sarawak – Sibu' && g('State') === 'Sarawak' && g('Phone') === '60123456789' && g('Amount (RM)') === 78 && g('No. of children') === 2, 'row in MSP sheet (numbers kept as numbers)');
+ok(g('Person in charge') === 'Ms Lee' && g('Payment') === 'Pending check', 'person in charge copied');
+ok((sheets.Registrations ? sheets.Registrations.data.length : 0) === hqRegsBefore, 'HQ Registrations untouched');
+ok(files.length === 1 && /MSP\d{6}-001 Sarawak – Sibu ZZ TEST Parent slip.jpg/.test(files[0].name), 'slip file ' + files[0].name);
+ok(mails.length === 1 && /hq@example.com/.test(mails[0].to) && /sibu@example.com/.test(mails[0].to) && /\[Memoschool MSP\]/.test(mails[0].s), 'mail to HQ + branch: ' + mails[0].to);
+r = call({ ...base, mode: 'online', branch: '', pkg: 'hellohack', kids: [{ name: 'ZZ Kid C', age: 9 }] });
+ok(r.ok && /-002$/.test(r.ref) && r.amount === 100 && msp.sheets.Registrations.data[2][H.indexOf('Branch')] === 'Online (Zoom)', 'online -> Online (Zoom), RM100');
+ok(call({ ...base, branch: 'Atlantis' }).error === 'fields', 'unknown branch rejected');
+ok(call({ ...base, slip: undefined }).error === 'slip', 'slip required');
+ok(call({ ...base, kids: [] }).error === 'kids', 'kids required');
+const L = call({ action: 'msp_lookup', phone: '0123456789' });
+ok(L.ok && L.regs.length === 2 && L.regs[0].branch === 'Sarawak – Sibu' && L.parent.indexOf('***') > 0, 'msp_lookup');
+ok(call({ action: 'msp_lookup', phone: '0199999999' }).regs.length === 0, 'lookup other phone empty');
+ctx.setupMsp(); ok(msp.created === 1, 'setup again does not create a second sheet');
+console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

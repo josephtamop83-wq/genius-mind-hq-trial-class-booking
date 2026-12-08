@@ -97,7 +97,7 @@ function doPost(e) {
 
 function route_(b) {
   var a = b.action || 'book';
-  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_, paid_book: paidBook_, event_register: eventRegister_, event_spin: eventSpin_, prize_book: prizeBook_ };
+  var parent = { book: book_, lookup: lookup_, reschedule: reschedule_, spin: spin_, apply: apply_, msp_apply: mspApply_, msp_lookup: mspLookup_, paid_book: paidBook_, event_register: eventRegister_, event_spin: eventSpin_, prize_book: prizeBook_ };
   if (parent[a]) return withLock_(function () { return parent[a](b); });
   var staff = {
     staff_check: function () { return { ok: true }; },
@@ -915,6 +915,217 @@ function notify_(subject, lines) {
   var to = setting_('NOTIFY_EMAIL', '');
   if (!to) return;
   try { MailApp.sendEmail(to, '[Genius Mind HQ] ' + subject, lines.join('\n')); } catch (x) { log_('system', 'mail_fail', '', String(x)); }
+}
+
+/* ---------------------------------------- MSP: Trial Class at all Memoschool branches */
+// msp.html registrations go to their own Google Sheet "GMA MSP Trial Class 2026 · All Branches"
+// (tabs Registrations, Summary, Branches), so HQ data stays here. Run setupMsp() once from the editor;
+// the sheet id is kept in Script Properties (MSP_SHEET_ID). Slips go to "GMA MSP Trial Class – Bank Slips".
+var MSP_TABS = {
+  Registrations: ['Timestamp', 'Ref', 'Payment', 'Status', 'State', 'Branch', 'Parent', 'Phone', 'Email', 'Class type', 'Language',
+    'Package', 'No. of children', 'Children', 'Amount (RM)', 'Bank slip', 'Person in charge', 'Class date', 'Attendance', 'Notes', 'Last updated'],
+  Summary: ['State', 'Branch', 'Registrations', 'Children', 'Verified (RM)', 'Pending check (RM)', 'Attended'],
+  Branches: ['State', 'Branch', 'Address', 'Person in charge', 'Phone', 'Notify email']
+};
+var MSP_ONLINE = 'Online (Zoom)';
+var MSP_BRANCHES = [   // first fill of the Branches tab (memoschool.com, Dec 2026); edit the tab, not this list
+  ["Selangor", "Damansara, Petaling Jaya (HQ)", "D-1-57, Block Dahlia, 10 Boulevard, Lebuhraya Sprint, PJU 6A, 47400 Petaling Jaya, Selangor"],
+  ["Selangor", "Puchong Jaya", "No. 63-1, Jalan OP 1/2, One Puchong Business Park, 47160 Puchong, Selangor"],
+  ["Selangor", "Kajang Jade Hills", "No. 15-2, Jalan Dataran Jade 7, Dataran Jade, Jade Hills, 43000 Kajang, Selangor"],
+  ["Selangor", "Mahkota Cheras", "63-2, Jalan Temenggung 21/9, Seksyen 9, Bandar Mahkota Cheras, 43200 Selangor"],
+  ["Selangor", "Ampang", "154, Jalan Besar Ampang, Pekan Ampang, 68000 Ampang, Selangor"],
+  ["Selangor", "Klang", "79-1, Jalan Batu Nilam 4, Bandar Bukit Tinggi 1, 41200 Klang, Selangor"],
+  ["Selangor", "Kota Kemuning", "21, 1st Floor, Jalan Anggerik Vanilla N 31/N, Kota Kemuning, 40460 Shah Alam, Selangor"],
+  ["Selangor", "Setia Taipan, Shah Alam", "No. 21-1, Jalan Setia Utama U13/AR, Setia Alam, Seksyen U13, 40170 Shah Alam, Selangor"],
+  ["Selangor", "Eco Ardence, Shah Alam", "6-1, Jalan Eco Ardence B U12/36B, Eco Ardence Crest, Seksyen U12, 40170 Shah Alam, Selangor"],
+  ["Selangor", "Rimbayu", "Blossom Square, 56-2, Jalan Flora 1/1, Bandar Rimbayu, 42500 Telok Panglima Garang, Selangor"],
+  ["Kuala Lumpur", "Kepong", "28-2, Jalan Metro Perdana Barat 2, Taman Usahawan Kepong, Kepong Utara, 52100 Kuala Lumpur"],
+  ["Kuala Lumpur", "Sri Damansara", "37-2 (Second Floor), Jalan Tanjung SD 13/2, Bandar Sri Damansara, 52200 Kuala Lumpur"],
+  ["Kuala Lumpur", "Bukit Jalil", "22-2, Jalan Jalil Jaya 6, Jalil Link, 57000 Bukit Jalil, Kuala Lumpur"],
+  ["Kuala Lumpur", "Cheras – Taman Billion", "28-B, Jalan Siput Akek, Taman Billion, 56100 Kuala Lumpur"],
+  ["Negeri Sembilan", "Seremban", "No. 15-1 (1st Floor), Jalan S2 B15, Pusat Perdagangan Seremban 2, 70300 Seremban, Negeri Sembilan"],
+  ["Johor", "Johor – Skudai", "123A, Jalan Sutera Tanjung 8/2, Taman Sutera Utama, 81300 Skudai, Johor"],
+  ["Johor", "Johor – Taman Gaya", "116A, Jalan Gaya 1, Taman Gaya, 81800 Ulu Tiram, Johor"],
+  ["Johor", "Johor – Crest Austin", "21-02, Jalan Jaya Putra 7/6, Bandar Jaya Putra, 81100 Johor Bahru, Johor"],
+  ["Penang", "Penang Island – Jelutong", "No. 1-L4-08 & 1-L4-09, Metro Avenue, Lintang Hajjah Rehmah, 11600 Bandar Jelutong, Pulau Pinang"],
+  ["Penang", "Penang Island – Bayan Lepas", "27-C, Sunway Prima, Lintang Sungai Tiram 5, 11900 Bayan Lepas, Pulau Pinang"],
+  ["Penang", "Butterworth", "135, Jalan Oren, 13000 Butterworth, Pulau Pinang"],
+  ["Penang", "Penang – Bukit Mertajam", "1-G, Medan Seri Impian 2, Pusat Perniagaan Seri Impian, 14000 Bukit Mertajam, Pulau Pinang"],
+  ["Penang", "Penang – Simpang Ampat", "No. 21, 1st Floor, Lorong 22/SS1, Bandar Tasek Mutiara, 14120 Simpang Ampat, Pulau Pinang"],
+  ["Penang", "Penang – Nibong Tebal", "2nd Floor, No. 2, Lorong Santuari Merbok 2, Taman Santuari Merbok, 14300 Nibong Tebal, Pulau Pinang"],
+  ["Kedah", "Kedah – Sungai Petani", "No. 5, Tingkat 1, Jalan 2 Aman Square, 08000 Sungai Petani, Kedah"],
+  ["Kelantan", "Kelantan – Kota Bharu", "PT 391, 2nd Floor, Jalan Pengkalan Chepa, Seksyen 12, 15400 Kota Bharu, Kelantan"],
+  ["Sarawak", "Sarawak – Kuching TT3", "Phase 3, 1st Floor, 61, Jalan Canna, Jalan Tabuan Tranquility, 93350 Kuching, Sarawak"],
+  ["Sarawak", "Sarawak – Saradise Kuching", "2nd Floor, Block C1 Saradise, Lot 19545, SL38 Shophouses, Jalan Stutong, Jalan Saradise, 93350 Kuching, Sarawak"],
+  ["Sarawak", "Sarawak – Batu Kawa", "No. 67, Survey Lot 25, Lorong 2A1A, Jalan Pines Square, Jalan Batu Kawa, 93250 Kuching, Sarawak"],
+  ["Sarawak", "Sarawak – Sibu", "No. 22, 1st Floor, Jalan Upper Lanang, Suria Permata Commercial Centre, 96000 Sibu, Sarawak"],
+  ["Sabah", "Sabah – Kota Kinabalu", "Lot 8, First Floor, Lido Plaza 2, Jalan Nosoob Hungab, Penampang, 88300 Kota Kinabalu, Sabah"],
+  ["Sabah", "Sabah – Sandakan", "Lot 73, Block 6, 1st Floor, Mile 4 Prima Square, 90000 Sandakan, Sabah"],
+  ['Online', MSP_ONLINE, 'Online class by Zoom']
+];
+var MSP_SS_ = null;
+function mspSs_() {
+  if (MSP_SS_) return MSP_SS_;
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('MSP_SHEET_ID');
+  if (id) { try { MSP_SS_ = SpreadsheetApp.openById(id); return MSP_SS_; } catch (x) {} }
+  var ss = SpreadsheetApp.create('GMA MSP Trial Class 2026 · All Branches');
+  props.setProperty('MSP_SHEET_ID', ss.getId());
+  MSP_SS_ = ss;
+  mspInit_(ss);
+  return ss;
+}
+function mspInit_(ss) {
+  var reg = ss.getSheets()[0];
+  reg.setName('Registrations');
+  reg.getRange(1, 1, 1, MSP_TABS.Registrations.length).setValues([MSP_TABS.Registrations]);
+  reg.getRange('A:Z').setNumberFormat('@');
+  reg.getRange('M:M').setNumberFormat('0'); reg.getRange('O:O').setNumberFormat('0');
+  var br = ss.insertSheet('Branches');
+  br.getRange(1, 1, 1, MSP_TABS.Branches.length).setValues([MSP_TABS.Branches]);
+  br.getRange('A:Z').setNumberFormat('@');
+  br.getRange(2, 1, MSP_BRANCHES.length, 6).setValues(MSP_BRANCHES.map(function (b) { return [b[0], b[1], b[2], '', '', '']; }));
+  var su = ss.insertSheet('Summary', 1);
+  su.getRange(1, 1, 1, MSP_TABS.Summary.length).setValues([MSP_TABS.Summary]);
+  var R = 'Registrations!', live = R + '$D$2:$D,"<>Cancelled"';
+  su.getRange(2, 1, 1, 7).setValues([['ALL', 'All branches 全部',
+    '=COUNTIFS(' + R + '$B$2:$B,"<>",' + live + ')', '=SUMIFS(' + R + '$M$2:$M,' + live + ')',
+    '=SUMIFS(' + R + '$O$2:$O,' + R + '$C$2:$C,"Verified",' + live + ')', '=SUMIFS(' + R + '$O$2:$O,' + R + '$C$2:$C,"Pending check",' + live + ')',
+    '=COUNTIFS(' + R + '$S$2:$S,"Attended")']]);
+  su.getRange(3, 1).setFormula('=FILTER(Branches!A2:B,Branches!B2:B<>"")');
+  su.getRange(3, 3).setFormula('=ARRAYFORMULA(IF(B3:B="","",COUNTIFS(' + R + '$F$2:$F,B3:B,' + live + ')))');
+  su.getRange(3, 4).setFormula('=ARRAYFORMULA(IF(B3:B="","",SUMIFS(' + R + '$M$2:$M,' + R + '$F$2:$F,B3:B,' + live + ')))');
+  su.getRange(3, 5).setFormula('=ARRAYFORMULA(IF(B3:B="","",SUMIFS(' + R + '$O$2:$O,' + R + '$F$2:$F,B3:B,' + R + '$C$2:$C,"Verified",' + live + ')))');
+  su.getRange(3, 6).setFormula('=ARRAYFORMULA(IF(B3:B="","",SUMIFS(' + R + '$O$2:$O,' + R + '$F$2:$F,B3:B,' + R + '$C$2:$C,"Pending check",' + live + ')))');
+  su.getRange(3, 7).setFormula('=ARRAYFORMULA(IF(B3:B="","",COUNTIFS(' + R + '$F$2:$F,B3:B,' + R + '$S$2:$S,"Attended")))');
+  try { mspStyle_(ss); } catch (x) { log_('system', 'msp_style', '', String(x)); }
+}
+function mspSh_(n) { return mspSs_().getSheetByName(n); }
+function mspRows_(n) {
+  var s = mspSh_(n), v = s.getDataRange().getValues(), h = v[0].map(String), out = [];
+  for (var i = 1; i < v.length; i++) { var o = { _row: i + 1 }; for (var j = 0; j < h.length; j++) o[h[j]] = v[i][j]; out.push(o); }
+  return out;
+}
+function mspAppend_(n, obj) {
+  var s = mspSh_(n), h = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(String);
+  s.appendRow(h.map(function (k) { var v = obj[k]; return v == null ? '' : typeof v === 'number' ? v : String(v); }));
+}
+function mspBranch_(name) {
+  name = String(name || '');
+  return mspRows_('Branches').filter(function (r) { return String(r.Branch) === name; })[0] || null;
+}
+function mspSlipFolder_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('MSP_SLIP_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (x) {} }
+  var f = DriveApp.createFolder('GMA MSP Trial Class – Bank Slips');
+  props.setProperty('MSP_SLIP_FOLDER_ID', f.getId());
+  return f;
+}
+function mspRef_() {
+  var pre = 'MSP' + today_().replace(/-/g, '').slice(2) + '-', n = 0;
+  mspRows_('Registrations').forEach(function (r) { var x = String(r.Ref); if (x.indexOf(pre) === 0) n = Math.max(n, +x.slice(pre.length) || 0); });
+  return pre + ('00' + (n + 1)).slice(-3);
+}
+function mspRegsOf_(phone) {
+  return mspRows_('Registrations').filter(function (r) { return String(r.Phone) === phone && r.Status !== 'Cancelled'; }).map(function (r) {
+    return { ref: String(r.Ref), at: ts_(r.Timestamp).slice(0, 10), payment: String(r.Payment), status: String(r.Status),
+      mode: String(r['Class type']), branch: String(r.Branch), pkg: String(r.Package), n: +r['No. of children'] || 0,
+      amount: String(r['Amount (RM)']), classDate: r['Class date'] instanceof Date ? Utilities.formatDate(r['Class date'], TZ, 'yyyy-MM-dd') : String(r['Class date'] || '') };
+  });
+}
+function mspLookup_(b) {
+  var phone = normPhone_(b.phone);
+  if (!phone) return { ok: false, error: 'phone' };
+  var regs = mspRegsOf_(phone), last = mspRows_('Registrations').filter(function (r) { return String(r.Phone) === phone; }).pop();
+  return { ok: true, found: !!last, parent: last ? mask_(String(last.Parent)) : '', regs: regs };
+}
+function mspApply_(b) {
+  var phone = normPhone_(b.phone), parent = clean_(b.parent, 80), email = clean_(b.email, 100), kids = regKids_(b.kids);
+  var online = b.mode === 'online', mode = online ? 'Online (Master Zoom)' : b.mode === 'physical' ? 'Physical (Memoschool)' : '';
+  var br = mspBranch_(online ? MSP_ONLINE : clean_(b.branch, 80));
+  var lang = b.lang === 'English' || b.lang === 'Chinese' ? b.lang : '';
+  var pkg = PACKAGES[b.pkg];
+  if (!phone) return { ok: false, error: 'phone' };
+  if (!parent) return { ok: false, error: 'parent' };
+  if (!kids) return { ok: false, error: 'kids' };
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'email' };
+  if (!mode || !br || !lang || !pkg) return { ok: false, error: 'fields' };
+  var slip = b.slip || {}, ext = SLIP_TYPES[String(slip.type || '').toLowerCase()];
+  if (!ext || !slip.data) return { ok: false, error: 'slip' };
+  var bytes;
+  try { bytes = Utilities.base64Decode(String(slip.data)); } catch (x) { return { ok: false, error: 'slip' }; }
+  if (!bytes.length || bytes.length > SLIP_MAX_BYTES) return { ok: false, error: 'slip_size' };
+  var ref = mspRef_(), amount = pkg.price * kids.length, branch = String(br.Branch);
+  var file = mspSlipFolder_().createFile(Utilities.newBlob(bytes, slip.type, ref + ' ' + branch.replace(/[\\/:*?"<>|]/g, '') + ' ' + parent.replace(/[\\/:*?"<>|]/g, '') + ' slip.' + ext));
+  var kidsTxt = kids.map(function (c) { return c.name + ' (' + c.age + ')'; }).join('; ');
+  mspAppend_('Registrations', {
+    Timestamp: now_(), Ref: ref, Payment: 'Pending check', Status: 'New', State: String(br.State), Branch: branch, Parent: parent, Phone: phone, Email: email,
+    'Class type': mode, Language: lang, Package: pkg.en, 'No. of children': kids.length, Children: kidsTxt, 'Amount (RM)': amount,
+    'Bank slip': file.getUrl(), 'Person in charge': String(br['Person in charge'] || ''), Notes: clean_(b.notes, 300), 'Last updated': now_()
+  });
+  log_('parent', 'msp_apply', ref, pkg.en + ' x' + kids.length + ' / ' + branch);
+  var lines = ['Ref: ' + ref, 'Branch: ' + branch + ' (' + br.State + ')', 'Parent: ' + parent, 'Phone: +' + phone, email ? 'Email: ' + email : '',
+    'Class type: ' + mode, 'Language: ' + lang, 'Package: ' + pkg.en, 'Children (' + kids.length + '): ' + kidsTxt, 'Amount: RM' + amount,
+    'Bank slip: ' + file.getUrl(), '', 'MSP sheet: ' + mspSs_().getUrl(),
+    'Please check the slip, set Payment to "Verified" and contact the parent to arrange the class date.'];
+  var to = [setting_('NOTIFY_EMAIL', ''), String(br['Notify email'] || '')].join(',').split(/[,;\s]+/).filter(function (x, i, a) { return /@/.test(x) && a.indexOf(x) === i; });
+  if (to.length) { try { MailApp.sendEmail(to.join(','), '[Memoschool MSP] New Trial Class ' + ref + ' · ' + branch + ' (RM' + amount + ')', lines.join('\n')); } catch (x) { log_('system', 'mail_fail', ref, String(x)); } }
+  return { ok: true, ref: ref, amount: amount, regs: mspRegsOf_(phone) };
+}
+function mspStyle_(ss) {
+  var colors = { Registrations: '#FB5F3B', Summary: '#2E7D32', Branches: '#5B2A86' };
+  var widths = { Timestamp: 150, Ref: 130, Payment: 125, Status: 110, State: 120, Branch: 200, Parent: 170, Phone: 125, Email: 190, 'Class type': 165,
+    Language: 95, Package: 185, 'No. of children': 85, Children: 230, 'Amount (RM)': 95, 'Bank slip': 120, 'Person in charge': 150, 'Class date': 110,
+    Attendance: 105, Notes: 220, 'Last updated': 150, Address: 420, 'Notify email': 220, Registrations: 110, 'Verified (RM)': 120, 'Pending check (RM)': 140, Attended: 95 };
+  var center = ['Ref', 'Payment', 'Status', 'No. of children', 'Amount (RM)', 'Language', 'Class date', 'Attendance', 'Registrations', 'Children', 'Verified (RM)', 'Pending check (RM)', 'Attended'];
+  ['Registrations', 'Summary', 'Branches'].forEach(function (name) {
+    var sh = ss.getSheetByName(name), heads = MSP_TABS[name], n = heads.length;
+    if (sh.getMaxColumns() > n) sh.deleteColumns(n + 1, sh.getMaxColumns() - n);
+    if (name === 'Registrations' && sh.getMaxRows() < 500) sh.insertRowsAfter(sh.getMaxRows(), 500 - sh.getMaxRows());
+    var rows = sh.getMaxRows(), all = sh.getRange(1, 1, rows, n);
+    sh.getBandings().forEach(function (x) { x.remove(); });
+    all.setFontFamily(STYLE.font).setFontSize(10).setVerticalAlignment('middle').setFontColor('#2B2B2B');
+    all.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, true, false).setHeaderRowColor(colors[name]).setFirstRowColor('#FFFFFF').setSecondRowColor(name === 'Summary' ? '#F1F8EE' : '#FFF5F1');
+    sh.getRange(1, 1, 1, n).setFontColor('#FFFFFF').setFontWeight('bold').setWrap(true).setHorizontalAlignment('center');
+    sh.setRowHeight(1, 40); sh.setRowHeightsForced(2, rows - 1, 30); sh.setFrozenRows(name === 'Summary' ? 2 : 1);
+    heads.forEach(function (h, i) {
+      var r = sh.getRange(2, i + 1, rows - 1, 1);
+      sh.setColumnWidth(i + 1, widths[h] || 130);
+      if (center.indexOf(h) >= 0) r.setHorizontalAlignment('center');
+      if (h === 'Ref') r.setFontWeight('bold').setFontColor(STYLE.plum);
+      if (h === 'Amount (RM)' || h === 'Verified (RM)' || h === 'Pending check (RM)') r.setFontWeight('bold').setFontColor('#C8411F');
+      if (h === 'Bank slip') r.setFontColor('#1A73E8');
+      if (h === 'Branch') r.setFontWeight('bold');
+    });
+    sh.setTabColor(colors[name]);
+  });
+  var su = ss.getSheetByName('Summary');
+  su.getRange(2, 1, 1, 7).setFontWeight('bold').setBackground('#E3F4D7');
+  var reg = ss.getSheetByName('Registrations'), H = MSP_TABS.Registrations, col = function (h) { return H.indexOf(h) + 1; }, rows2 = reg.getMaxRows() - 1;
+  reg.setFrozenColumns(2);
+  var pay = reg.getRange(2, col('Payment'), rows2, 1), st = reg.getRange(2, col('Status'), rows2, 1), att = reg.getRange(2, col('Attendance'), rows2, 1);
+  var list = function (r, v) { r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(v, true).setAllowInvalid(true).build()); };
+  list(pay, ['Pending check', 'Verified', 'Rejected']);
+  list(st, ['New', 'Contacted', 'Scheduled', 'Attended', 'No-show', 'Cancelled']);
+  list(att, ['Attended', 'No-show']);
+  var tag = function (range, text, bg, fg) { return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(text).setBackground(bg).setFontColor(fg).setBold(true).setRanges([range]).build(); };
+  var rules = [tag(pay, 'Pending check', '#FFF4D6', '#8A5A00'), tag(pay, 'Verified', '#E3F4D7', '#2E6B0E'), tag(pay, 'Rejected', '#FDE3E5', '#9B1C26'),
+    tag(st, 'New', '#E8F0FE', '#1A57C4'), tag(st, 'Contacted', '#F3E8FD', '#6A2FA8'), tag(st, 'Scheduled', '#FFF4D6', '#8A5A00'),
+    tag(st, 'Attended', '#E3F4D7', '#2E6B0E'), tag(st, 'No-show', '#FDE3E5', '#9B1C26'), tag(st, 'Cancelled', '#ECEFF1', '#607D8B'),
+    tag(att, 'Attended', '#E3F4D7', '#2E6B0E'), tag(att, 'No-show', '#FDE3E5', '#9B1C26')];
+  rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$C2="Verified"').setBackground('#F4FBEF').setRanges([reg.getRange(2, 1, rows2, H.length)]).build());
+  reg.setConditionalFormatRules(rules);
+  reg.getRange(1, col('Payment')).setNote('Check the bank slip, then choose Verified or Rejected.');
+  reg.getRange(1, col('Class date')).setNote('The branch fills in the class date after contacting the parent. Parents see it when they look up their phone number.');
+  reg.getRange(1, col('Person in charge')).setNote('Copied from the Branches tab when the parent registers. Fill in each branch\'s person in charge there.');
+  ss.getSheetByName('Branches').getRange(1, 6).setNote('Optional: new registrations for this branch are also emailed here (comma separate several).');
+  ss.setActiveSheet(reg); ss.moveActiveSheet(1);
+}
+// Run once from the editor: creates the MSP sheet and bank-slip folder (safe to run again: it only restyles).
+function setupMsp() {
+  var had = !!PropertiesService.getScriptProperties().getProperty('MSP_SHEET_ID'), ss = mspSs_();
+  if (had) mspStyle_(ss);
+  console.log('MSP sheet: ' + ss.getUrl());
+  console.log('MSP slips: ' + mspSlipFolder_().getUrl());
 }
 
 // Run once from the editor to give the script Google Drive access (bank slips folder).
